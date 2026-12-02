@@ -25,20 +25,29 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 const STORAGE_KEY = 'remelem_cart';
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  // Ленивая инициализация из localStorage — без setState внутри эффекта
-  const [items, setItems] = useState<CartItem[]>(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      return stored ? (JSON.parse(stored) as CartItem[]) : [];
-    } catch (e) {
-      console.error(e);
-      return [];
-    }
-  });
+  const [items, setItems] = useState<CartItem[]>([]);
+  const [storageReady, setStorageReady] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  }, [items]);
+    let storedItems: CartItem[] = [];
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      storedItems = stored ? (JSON.parse(stored) as CartItem[]) : [];
+    } catch (e) {
+      console.error(e);
+    }
+
+    // Восстановление внешнего хранилища после SSR-гидратации.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setItems(storedItems);
+    setStorageReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (storageReady) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    }
+  }, [items, storageReady]);
 
   const addItem = (item: Omit<CartItem, 'quantity'>, quantity = 1) => {
     setItems((prev) => {

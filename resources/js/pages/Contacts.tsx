@@ -1,5 +1,5 @@
-import { Head } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
+import Seo from '@/components/Seo';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 
@@ -40,7 +40,24 @@ export default function Contacts() {
 
   return (
     <>
-      <Head title="Контакты — Ремэлемент" />
+      <Seo
+        title="Контакты Ремэлемент — склад автозапчастей в Новосибирске"
+        description="Телефон, адрес склада и режим работы Ремэлемент в Новосибирске. Самовывоз с ул. Софийской, 12/2, карты проезда и контакты для подбора автозапчастей."
+        path="/contacts"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'AutoPartsStore',
+          name: 'Ремэлемент',
+          telephone: '+7 951 386-03-92',
+          address: {
+            '@type': 'PostalAddress',
+            addressLocality: 'Новосибирск',
+            streetAddress: 'ул. Софийская, 12/2',
+            addressCountry: 'RU',
+          },
+          openingHours: 'Mo-Su 09:00-17:00',
+        }}
+      />
       <SiteHeader />
 
       {/* Hero */}

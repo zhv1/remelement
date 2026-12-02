@@ -2,6 +2,7 @@ import { createInertiaApp } from '@inertiajs/react';
 import createServer from '@inertiajs/react/server';
 import ReactDOMServer from 'react-dom/server';
 import type { ReactNode } from 'react';
+import { CartProvider } from '@/contexts/CartContext';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -20,6 +21,10 @@ createServer((page) =>
             }
             return found;
         },
-        setup: ({ App, props }) => <App {...props} />,
+        setup: ({ App, props }) => (
+            <CartProvider>
+                <App {...props} />
+            </CartProvider>
+        ),
     }),
 );

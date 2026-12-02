@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Orders\Schemas;
 
+use App\Models\Order;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -24,6 +25,8 @@ class OrderForm
                             'completed' => 'Выполнен',
                             'cancelled' => 'Отменён',
                         ])
+                        ->disabled(fn (?Order $record): bool => $record && in_array($record->status, Order::TERMINAL_STATUSES, true))
+                        ->dehydrated()
                         ->required(),
                 ]),
 

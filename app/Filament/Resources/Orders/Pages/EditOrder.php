@@ -3,17 +3,16 @@
 namespace App\Filament\Resources\Orders\Pages;
 
 use App\Filament\Resources\Orders\OrderResource;
-use Filament\Actions\DeleteAction;
+use App\Services\OrderService;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Database\Eloquent\Model;
 
 class EditOrder extends EditRecord
 {
     protected static string $resource = OrderResource::class;
 
-    protected function getHeaderActions(): array
+    protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        return [
-            DeleteAction::make(),
-        ];
+        return app(OrderService::class)->update($record, $data);
     }
 }

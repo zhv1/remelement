@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import Seo from '@/components/Seo';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 
@@ -17,7 +17,11 @@ const steps = [
 export default function Delivery() {
   return (
     <>
-      <Head title="Доставка и оплата — Ремэлемент" />
+      <Seo
+        title="Доставка и оплата автозапчастей — Ремэлемент"
+        description="Самовывоз из Новосибирска и доставка автозапчастей транспортными компаниями СДЭК и Энергия по России и СНГ. Условия оплаты, упаковки и отправки заказов."
+        path="/delivery"
+      />
       <SiteHeader />
 
       {/* Hero */}

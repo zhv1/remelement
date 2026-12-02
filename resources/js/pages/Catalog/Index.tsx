@@ -1,5 +1,6 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
+import Seo from '@/components/Seo';
 import SiteHeader from '@/components/SiteHeader';
 import ProductCard from '@/components/ProductCard';
 import type { Category, Paginated, PaginationLink, Product } from '@/types/product';
@@ -74,7 +75,13 @@ export default function CatalogIndex({
 
   return (
     <>
-      <Head title="Каталог товаров — Ремэлемент" />
+      <Seo
+        title={filters.search ? `${filters.search} — купить автозапчасти — Ремэлемент` : 'Каталог автозапчастей — Ремэлемент'}
+        description={filters.search
+          ? `${filters.search} в каталоге Ремэлемент: актуальные цены и наличие, фотографии деталей, доставка из Новосибирска по России и СНГ.`
+          : 'Каталог новых и б/у автозапчастей: пороги, арки, кузовные детали, шины и диски. Фильтры по названию, цене и наличию, доставка по России и СНГ.'}
+        path={filters.search ? `/catalog?search=${encodeURIComponent(filters.search)}` : '/catalog'}
+      />
       <SiteHeader />
 
       <div className="bg-brand-light py-6 lg:py-8">
@@ -288,7 +295,7 @@ export default function CatalogIndex({
                   <div className="mb-4 text-sm text-gray-600">
                     Найдено: {products.total.toLocaleString('ru-RU')} товаров
                   </div>
-                  <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 lg:gap-6">
+                  <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 lg:gap-6">
                     {products.data.map((product) => (
                       <ProductCard key={product.id} product={product} />
                     ))}

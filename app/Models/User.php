@@ -68,9 +68,7 @@ class User extends Authenticatable implements FilamentUser
             return true;
         }
 
-        $allowed = array_filter(array_map('trim', explode(',', (string) env('ADMIN_EMAILS', ''))));
-
-        return in_array($this->email, $allowed, true);
+        return in_array($this->email, config('admin.emails', []), true);
     }
 
     /**

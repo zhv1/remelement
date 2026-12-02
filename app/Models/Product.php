@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\RuStemmer;
 use Illuminate\Database\Eloquent\Model;
 
 class Product extends Model
@@ -13,9 +14,16 @@ class Product extends Model
         'left_right_rus', 'front_back_rus',
     ];
 
+    protected $appends = [
+        'available',
+    ];
+
     protected $casts = [
         'characteristics' => 'array',
         'pictures_urls' => 'array',
+        'price' => 'float',
+        'amount' => 'float',
+        'reserved' => 'float',
     ];
 
     protected static function booted(): void
@@ -37,7 +45,12 @@ class Product extends Model
      */
     public static function buildSearchIndex(?string ...$fields): string
     {
-        return \App\Support\RuStemmer::normalize(implode(' ', array_filter($fields)));
+        return RuStemmer::normalize(implode(' ', array_filter($fields)));
+    }
+
+    public function getAvailableAttribute(): float
+    {
+        return max(0, (float) $this->amount - (float) $this->reserved);
     }
 
     public function carsrc()

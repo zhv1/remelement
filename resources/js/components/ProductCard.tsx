@@ -6,7 +6,7 @@ import type { Product } from '@/types/product';
 export default function ProductCard({ product }: { product: Product }) {
   const { items, addItem, removeItem } = useCart();
   const image = product.pictures_urls?.[0] || '/images/placeholder.png';
-  const inStock = product.amount > 0;
+  const inStock = product.available > 0;
   const oldPrice = Math.round(product.price * 1.1);
 
   const inCart = items.some((item) => item.product_id === product.id);
@@ -21,7 +21,7 @@ export default function ProductCard({ product }: { product: Product }) {
         name: product.name,
         price: product.price,
         image,
-        stock: product.amount,
+        stock: product.available,
       });
     }
   };
@@ -49,9 +49,9 @@ export default function ProductCard({ product }: { product: Product }) {
         />
       </Link>
 
-      <div className="p-5">
+      <div className="p-3 sm:p-5">
         <Link href={`/catalog/${product.id}`}>
-          <h3 className="font-semibold text-lg mb-2 line-clamp-2 hover:text-accent transition-colors">
+          <h3 className="font-semibold text-base sm:text-lg mb-2 line-clamp-2 hover:text-accent transition-colors">
             {product.name}
           </h3>
         </Link>
@@ -60,11 +60,11 @@ export default function ProductCard({ product }: { product: Product }) {
           <p className="text-sm text-gray-500 mb-3">{product.characteristics.manufacturer}</p>
         )}
 
-        <div className="flex items-baseline gap-3 mb-4">
-          <span className="text-2xl font-bold text-accent">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 mb-4">
+          <span className="text-xl sm:text-2xl font-bold text-accent whitespace-nowrap">
             {product.price.toLocaleString('ru-RU')} ₽
           </span>
-          <span className="text-sm text-gray-400 line-through">
+          <span className="text-xs sm:text-sm text-gray-400 line-through whitespace-nowrap">
             {oldPrice.toLocaleString('ru-RU')} ₽
           </span>
         </div>

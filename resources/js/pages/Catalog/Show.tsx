@@ -1,5 +1,6 @@
-import { Head, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { useState, useEffect, useCallback } from 'react';
+import Seo from '@/components/Seo';
 import SiteHeader from '@/components/SiteHeader';
 import SimilarProductCard from '@/components/SimilarProductCard';
 import PositionBadge from '@/components/PositionBadge';
@@ -29,7 +30,7 @@ export default function ProductShow({ product, similar }: Props) {
 
   const [activeImage, setActiveImage] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const inStock = product.amount > 0;
+  const inStock = product.available > 0;
   const inCart = items.some((item) => item.product_id === product.id);
 
   const handleToggleCart = () => {
@@ -42,7 +43,7 @@ export default function ProductShow({ product, similar }: Props) {
         name: product.name,
         price: product.price,
         image: images[0],
-        stock: product.amount,
+        stock: product.available,
       });
     }
   };
@@ -75,7 +76,28 @@ export default function ProductShow({ product, similar }: Props) {
 
   return (
     <>
-      <Head title={`${product.name} — Ремэлемент`} />
+      <Seo
+        title={`${product.name} — купить в Ремэлемент`}
+        description={`${product.name} по цене ${product.price.toLocaleString('ru-RU')} ₽. ${inStock ? `В наличии: ${product.available} шт.` : 'Нет в наличии.'} Фотографии, характеристики и доставка из Новосибирска.`}
+        path={`/catalog/${product.id}`}
+        image={images[0]}
+        type="product"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'Product',
+          name: product.name,
+          image: images,
+          description: product.characteristics?.comment || `${product.name} — автозапчасть от Ремэлемент.`,
+          sku: product.characteristics?.mfrnumber || String(product.bazon_id),
+          offers: {
+            '@type': 'Offer',
+            priceCurrency: 'RUB',
+            price: product.price,
+            availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+            url: `/catalog/${product.id}`,
+          },
+        }}
+      />
       <SiteHeader />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-12">
@@ -158,7 +180,7 @@ export default function ProductShow({ product, similar }: Props) {
 
             {inStock ? (
               <div className="text-green-600 font-semibold mb-6">
-                ✓ В наличии ({product.amount} шт.)
+                ✓ В наличии ({product.available} шт.)
               </div>
             ) : (
               <div className="text-gray-500 font-semibold mb-6">Под заказ</div>

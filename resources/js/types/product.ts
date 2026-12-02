@@ -16,6 +16,7 @@ export interface Product {
   name: string;
   price: number;
   amount: number;
+  available: number;
   type: string;
   category_slug?: string | null;
   pictures_urls: string[];

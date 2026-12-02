@@ -112,6 +112,7 @@ DB_PASSWORD=СИЛЬНЫЙ_ПАРОЛЬ
 SESSION_DRIVER=file
 CACHE_STORE=file
 QUEUE_CONNECTION=database
+INERTIA_SSR_ENABLED=true
 
 MAIL_MAILER=smtp
 MAIL_HOST=smtp.yandex.ru   # или другой SMTP
@@ -153,22 +154,39 @@ php artisan bazon:sqlite-to-mysql /home/deploy/laravel-sqlite --force
 
 Команда копирует таблицу `products` чанками с upsert — безопасна при повторе.
 
-## 7. Сборка фронтенда
+При полной синхронизации Bazon задаёт базовый остаток, а сайт добавляет к внешнему
+резерву позиции активных заказов (`new`, `processing`, `ready`). Выполненный заказ
+нужно провести в Bazon **до следующей полной синхронизации**, чтобы внешняя система
+не восстановила уже проданный остаток.
 
-Вариант А — локально и заливка (проще, не ставит Node на сервер):
+## 7. Сборка фронтенда и SSR
+
+Для SSR на сервере нужен Node.js 22+ как постоянный runtime, даже если сами пакеты
+собираются локально. Установка Node.js 22:
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs
+```
+
+Вариант А — локальная сборка и заливка обоих пакетов:
 
 ```bash
 # локально
-npm run build
+npm ci
+npm run build:ssr
 scp -r public/build deploy@IP_СЕРВЕРА:/var/www/remelement/public/
+scp -r bootstrap/ssr deploy@IP_СЕРВЕРА:/var/www/remelement/bootstrap/
 ```
 
-Вариант Б — на сервере:
+Вариант Б — сборка на сервере:
 
 ```bash
-sudo apt install -y nodejs npm
-npm ci && npm run build
+npm ci && npm run build:ssr
 ```
+
+При каждом деплое обновляются и `public/build`, и `bootstrap/ssr`: клиентский и
+SSR-пакеты должны быть собраны из одной версии кода.
 
 ## 8. Nginx
 
@@ -258,7 +276,7 @@ pm.max_requests = 500
 sudo systemctl restart php8.4-fpm
 ```
 
-## 11. Cron и queue worker
+## 11. Cron, queue worker и SSR-процесс
 
 Cron (планировщик Laravel — синхронизация товаров в 03:17 и др.):
 
@@ -286,9 +304,29 @@ redirect_stderr=true
 stdout_logfile=/var/log/remelement-worker.log
 ```
 
+SSR-процесс (Node.js 22 и оба собранных пакета уже должны быть на сервере):
+
+```bash
+sudo nano /etc/supervisor/conf.d/remelement-ssr.conf
+```
+
+```ini
+[program:remelement-ssr]
+command=php /var/www/remelement/artisan inertia:start-ssr
+directory=/var/www/remelement
+autostart=true
+autorestart=true
+user=deploy
+numprocs=1
+stopasgroup=true
+killasgroup=true
+redirect_stderr=true
+stdout_logfile=/var/log/remelement-ssr.log
+```
+
 ```bash
 sudo supervisorctl reread && sudo supervisorctl update
-sudo supervisorctl start remelement-worker:*
+sudo supervisorctl start remelement-worker:* remelement-ssr:*
 ```
 
 ## 12. Prod-кеши Laravel
@@ -316,7 +354,7 @@ php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 sudo systemctl reload php8.4-fpm
-sudo supervisorctl restart remelement-worker:*
+sudo supervisorctl restart remelement-worker:* remelement-ssr:*
 
 echo "Деплой завершён: $(date)"
 ```
@@ -325,7 +363,9 @@ echo "Деплой завершён: $(date)"
 chmod +x /home/deploy/deploy.sh
 ```
 
-Перед запуском — локально `npm run build` и залить `public/build` (п.7).
+Перед запуском — локально `npm run build:ssr`, залить `public/build` и
+`bootstrap/ssr` из одной сборки (п.7). SSR-процесс перезапускается скриптом вместе
+с queue worker.
 (Дать `deploy` право на reload сервисов: `sudo visudo` →
 `deploy ALL=(ALL) NOPASSWD: /bin/systemctl reload php8.4-fpm, /usr/bin/supervisorctl *`)
 
@@ -352,6 +392,7 @@ mkdir -p /home/deploy/backups
 - [ ] Оформление заказа проходит, письмо приходит менеджеру
 - [ ] Админка /admin работает
 - [ ] `php artisan schedule:list` — расписание на месте, cron запущен
-- [ ] `sudo supervisorctl status` — воркер RUNNING
+- [ ] `sudo supervisorctl status` — queue worker и SSR-процесс RUNNING
+- [ ] Исходный HTML главной содержит SSR-контент и SEO-метатеги
 - [ ] APP_DEBUG=false, `storage/logs/laravel.log` без ошибок
 - [ ] Бэкап БД настроен и проверен (`ls /home/deploy/backups/`)

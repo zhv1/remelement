@@ -1,4 +1,5 @@
-import { Head, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
+import Seo from '@/components/Seo';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import ProductCard from '@/components/ProductCard';
@@ -39,7 +40,11 @@ export default function Home({
 }) {
   return (
     <>
-      <Head title="Ремэлемент — пороги, арки и автозапчасти в Новосибирске" />
+      <Seo
+        title="Ремэлемент — пороги, арки и автозапчасти в Новосибирске"
+        description="Собственное производство порогов и арок, б/у автозапчасти с разборки в Новосибирске. Быстрый подбор по названию и артикулу, доставка по России и СНГ."
+        path="/"
+      />
       <SiteHeader withSearch={false} />
 
       {/* Hero */}
@@ -160,7 +165,7 @@ export default function Home({
                 Весь каталог →
               </Link>
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
               {featured.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}

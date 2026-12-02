@@ -4,7 +4,9 @@ use App\Mail\NewOrderMail;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\OrderService;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 
 function makeProduct(array $attrs = []): Product
 {
@@ -228,4 +230,76 @@ test('order confirmation mail is queued, not sent synchronously', function () {
 
 test('guest is redirected from order history to login', function () {
     $this->get('/my-orders')->assertRedirect('/login');
+});
+
+test('cancelling an active order releases its reserved stock', function () {
+    $product = makeProduct(['amount' => 10, 'reserved' => 1]);
+
+    $this->postJson('/orders', orderPayload($product, 2))->assertOk();
+    $order = app(OrderService::class)->changeStatus(Order::first(), Order::STATUS_CANCELLED);
+
+    expect($order->status)->toBe(Order::STATUS_CANCELLED)
+        ->and((float) $product->refresh()->reserved)->toBe(1.0)
+        ->and((float) $product->amount)->toBe(10.0);
+});
+
+test('completing an active order writes off stock and its reservation', function () {
+    $product = makeProduct(['amount' => 10, 'reserved' => 1]);
+
+    $this->postJson('/orders', orderPayload($product, 2))->assertOk();
+    $order = app(OrderService::class)->changeStatus(Order::first(), Order::STATUS_COMPLETED);
+
+    expect($order->status)->toBe(Order::STATUS_COMPLETED)
+        ->and((float) $product->refresh()->reserved)->toBe(1.0)
+        ->and((float) $product->amount)->toBe(8.0);
+});
+
+test('moving between active statuses does not change stock twice', function () {
+    $product = makeProduct(['amount' => 10]);
+
+    $this->postJson('/orders', orderPayload($product, 2))->assertOk();
+    $service = app(OrderService::class);
+    $service->changeStatus(Order::first(), Order::STATUS_PROCESSING);
+    $service->changeStatus(Order::first(), Order::STATUS_READY);
+
+    expect((float) $product->refresh()->reserved)->toBe(2.0)
+        ->and((float) $product->amount)->toBe(10.0);
+});
+
+test('terminal orders cannot return to work and do not change stock', function () {
+    $product = makeProduct(['amount' => 10]);
+
+    $this->postJson('/orders', orderPayload($product, 2))->assertOk();
+    $service = app(OrderService::class);
+    $order = $service->changeStatus(Order::first(), Order::STATUS_CANCELLED);
+
+    expect(fn () => $service->changeStatus($order, Order::STATUS_NEW))
+        ->toThrow(ValidationException::class);
+
+    expect((float) $product->refresh()->reserved)->toBe(0.0)
+        ->and(Order::first()->status)->toBe(Order::STATUS_CANCELLED);
+});
+
+test('order numbers use database ids and remain unique', function () {
+    $product = makeProduct(['amount' => 10]);
+
+    $this->postJson('/orders', orderPayload($product))->assertOk();
+    $this->postJson('/orders', orderPayload($product))->assertOk();
+
+    $orders = Order::query()->orderBy('id')->get();
+
+    expect($orders->pluck('number')->unique())->toHaveCount(2)
+        ->and($orders[0]->number)->toBe(Order::generateNumber($orders[0]->id))
+        ->and($orders[1]->number)->toBe(Order::generateNumber($orders[1]->id));
+});
+
+test('order and reservation survive a mail queue failure', function () {
+    Mail::shouldReceive('queue')->once()->andThrow(new RuntimeException('Queue unavailable'));
+    $product = makeProduct();
+
+    $this->postJson('/orders', orderPayload($product, 2))->assertOk();
+
+    expect(Order::count())->toBe(1)
+        ->and(Order::first()->email_sent)->toBeFalse()
+        ->and((float) $product->refresh()->reserved)->toBe(2.0);
 });

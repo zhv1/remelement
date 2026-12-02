@@ -10,6 +10,7 @@ export default function CartDrawer() {
     <>
       <button
         onClick={() => setOpen(true)}
+        aria-label="Открыть корзину"
         className="relative bg-accent hover:bg-accent-hover text-white font-semibold px-4 py-2 rounded transition-colors flex items-center gap-2"
       >
         <svg

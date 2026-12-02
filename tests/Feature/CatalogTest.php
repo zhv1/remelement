@@ -38,7 +38,7 @@ test('catalog filters by partname via indexed column', function () {
     makeCatalogProduct(['name' => 'Бампер передний', 'partname_name' => 'Бампер']);
     makeCatalogProduct(['name' => 'Фара левая', 'partname_name' => 'Фара']);
 
-    $this->get('/catalog?' . http_build_query(['partname' => 'Фара']))
+    $this->get('/catalog?'.http_build_query(['partname' => 'Фара']))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('products.data', 1)
@@ -51,7 +51,7 @@ test('catalog filters by price range', function () {
     makeCatalogProduct(['name' => 'Средний', 'price' => 500]);
     makeCatalogProduct(['name' => 'Дорогой', 'price' => 5000]);
 
-    $this->get('/catalog?' . http_build_query(['price_min' => 200, 'price_max' => 1000]))
+    $this->get('/catalog?'.http_build_query(['price_min' => 200, 'price_max' => 1000]))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('products.data', 1)
@@ -63,7 +63,7 @@ test('catalog search finds product by mfrnumber', function () {
     makeCatalogProduct(['name' => 'Колодки тормозные', 'mfrnumber' => 'DB1234X']);
     makeCatalogProduct(['name' => 'Фильтр масляный', 'mfrnumber' => 'OC90']);
 
-    $this->get('/catalog?' . http_build_query(['search' => 'DB1234X']))
+    $this->get('/catalog?'.http_build_query(['search' => 'DB1234X']))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('products.data', 1)
@@ -78,7 +78,7 @@ test('catalog search matches every word regardless of order and case', function 
     makeCatalogProduct(['name' => 'Крыло Toyota Corolla']);
     makeCatalogProduct(['name' => 'Бампер Hyundai Solaris']);
 
-    $this->get('/catalog?' . http_build_query(['search' => 'крыло solaris']))
+    $this->get('/catalog?'.http_build_query(['search' => 'крыло solaris']))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('products.data', 1)
@@ -91,7 +91,7 @@ test('catalog search is case-insensitive for cyrillic', function () {
     makeCatalogProduct(['name' => 'Фара Kia Rio']);
 
     foreach (['КРЫЛО', 'крыло', 'КрЫлО'] as $variant) {
-        $this->get('/catalog?' . http_build_query(['search' => $variant]))
+        $this->get('/catalog?'.http_build_query(['search' => $variant]))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->has('products.data', 1)
@@ -104,7 +104,7 @@ test('catalog search matches mfrnumber case-insensitively', function () {
     makeCatalogProduct(['name' => 'Колодки тормозные', 'mfrnumber' => 'DB1234X']);
     makeCatalogProduct(['name' => 'Фильтр масляный', 'mfrnumber' => 'OC90']);
 
-    $this->get('/catalog?' . http_build_query(['search' => 'db1234x']))
+    $this->get('/catalog?'.http_build_query(['search' => 'db1234x']))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('products.data', 1)
@@ -243,7 +243,7 @@ test('search suggest returns matching in-stock products', function () {
     makeCatalogProduct(['name' => 'Крыло Toyota Corolla']);
     makeCatalogProduct(['name' => 'Крыло Solaris распроданное', 'amount' => 0]);
 
-    $this->getJson('/api/search/suggest?' . http_build_query(['q' => 'крыло SOLARIS']))
+    $this->getJson('/api/search/suggest?'.http_build_query(['q' => 'крыло SOLARIS']))
         ->assertOk()
         ->assertJsonCount(1, 'suggestions')
         ->assertJsonPath('suggestions.0.name', 'Крыло Hyundai Solaris')
@@ -264,20 +264,20 @@ test('catalog search matches word forms via stemming', function () {
     makeCatalogProduct(['name' => 'Фара левая']);
     makeCatalogProduct(['name' => 'Крыло Hyundai Solaris']);
 
-    $this->get('/catalog?' . http_build_query(['search' => 'свечи']))
+    $this->get('/catalog?'.http_build_query(['search' => 'свечи']))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('products.data', 1)
             ->where('products.data.0.name', 'Свеча зажигания TOYOTA COROLLA')
         );
 
-    $this->get('/catalog?' . http_build_query(['search' => 'фары']))
+    $this->get('/catalog?'.http_build_query(['search' => 'фары']))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('products.data.0.name', 'Фара левая')
         );
 
-    $this->get('/catalog?' . http_build_query(['search' => 'крылья']))
+    $this->get('/catalog?'.http_build_query(['search' => 'крылья']))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('products.data.0.name', 'Крыло Hyundai Solaris')
@@ -288,7 +288,7 @@ test('catalog search normalizes ё', function () {
     makeCatalogProduct(['name' => 'Стёкла комплект']);
     makeCatalogProduct(['name' => 'Фара левая']);
 
-    $this->get('/catalog?' . http_build_query(['search' => 'стекла']))
+    $this->get('/catalog?'.http_build_query(['search' => 'стекла']))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('products.data', 1)
@@ -300,14 +300,13 @@ test('catalog search stemming keeps article tokens exact', function () {
     makeCatalogProduct(['name' => 'Свеча зажигания', 'mfrnumber' => 'BKR6E-11']);
     makeCatalogProduct(['name' => 'Свеча накаливания', 'mfrnumber' => 'Y-607AS']);
 
-    $this->get('/catalog?' . http_build_query(['search' => 'Y-607AS']))
+    $this->get('/catalog?'.http_build_query(['search' => 'Y-607AS']))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('products.data', 1)
             ->where('products.data.0.name', 'Свеча накаливания')
         );
 });
-
 
 test('catalog search expands synonyms', function () {
     // «дворники» должно находить «Щётка стеклоочистителя»
@@ -317,7 +316,7 @@ test('catalog search expands synonyms', function () {
     makeCatalogProduct(['name' => 'Опора двигателя правая']);
     makeCatalogProduct(['name' => 'Фара левая']);
 
-    $this->get('/catalog?' . http_build_query(['search' => 'дворники']))
+    $this->get('/catalog?'.http_build_query(['search' => 'дворники']))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('products.data', 1)
@@ -325,14 +324,14 @@ test('catalog search expands synonyms', function () {
         );
 
     // симметрично: «щётка» находит «дворник» в наименовании
-    $this->get('/catalog?' . http_build_query(['search' => 'щетки']))
+    $this->get('/catalog?'.http_build_query(['search' => 'щетки']))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('products.data', 1)
         );
 
     // «тосол» находит «Антифриз»
-    $this->get('/catalog?' . http_build_query(['search' => 'тосол']))
+    $this->get('/catalog?'.http_build_query(['search' => 'тосол']))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('products.data', 1)
@@ -340,7 +339,7 @@ test('catalog search expands synonyms', function () {
         );
 
     // «печка» находит «Отопитель»
-    $this->get('/catalog?' . http_build_query(['search' => 'печка']))
+    $this->get('/catalog?'.http_build_query(['search' => 'печка']))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('products.data', 1)
@@ -348,10 +347,23 @@ test('catalog search expands synonyms', function () {
         );
 
     // «подушка двигателя» находит «Опора двигателя»
-    $this->get('/catalog?' . http_build_query(['search' => 'подушка двигателя']))
+    $this->get('/catalog?'.http_build_query(['search' => 'подушка двигателя']))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('products.data', 1)
             ->where('products.data.0.name', 'Опора двигателя правая')
+        );
+});
+
+test('catalog hides fully reserved products and exposes actual availability', function () {
+    makeCatalogProduct(['name' => 'Доступная деталь', 'amount' => 5, 'reserved' => 2]);
+    makeCatalogProduct(['name' => 'Полностью зарезервированная деталь', 'amount' => 3, 'reserved' => 3]);
+
+    $this->get('/catalog')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('products.data', 1)
+            ->where('products.data.0.name', 'Доступная деталь')
+            ->where('products.data.0.available', 3)
         );
 });

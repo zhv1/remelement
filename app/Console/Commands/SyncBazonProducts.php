@@ -2,20 +2,30 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Product;
 use App\Models\Carsrc;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Product;
 use App\Services\BazonService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 
 class SyncBazonProducts extends Command
 {
     protected $signature = 'bazon:sync-products';
+
     protected $description = 'Синхронизация товаров из Bazon';
 
     public function handle(BazonService $bazon)
     {
         $this->info('Синхронизация автомобилей-доноров...');
-        $this->syncCarsrcs($bazon);
+        $carsrcIds = $this->syncCarsrcs($bazon);
+        $productIds = Product::query()->pluck('id', 'bazon_id');
+        $localReservations = OrderItem::query()
+            ->whereHas('order', fn ($query) => $query->whereIn('status', Order::ACTIVE_STATUSES))
+            ->selectRaw('product_id, SUM(quantity) as quantity')
+            ->groupBy('product_id')
+            ->pluck('quantity', 'product_id');
 
         $this->info('Синхронизация товаров...');
         $offset = 0;
@@ -28,7 +38,9 @@ class SyncBazonProducts extends Command
             $found = $data['found'] ?? 0;
 
             foreach ($products as $productData) {
-                $this->saveProduct($productData);
+                $productId = $productIds[$productData['id']] ?? null;
+                $localReserved = $productId ? (float) ($localReservations[$productId] ?? 0) : 0;
+                $this->saveProduct($productData, $carsrcIds, $localReserved);
                 $total++;
             }
 
@@ -37,15 +49,17 @@ class SyncBazonProducts extends Command
         } while ($offset < $found);
 
         // Сбрасываем кеши, которые зависят от состава товаров
-        \Illuminate\Support\Facades\Cache::forget('catalog_categories');
-        \Illuminate\Support\Facades\Cache::forget('catalog_partnames_v3');
-        \Illuminate\Support\Facades\Cache::forget('home_stats');
+        Cache::forget('catalog_categories');
+        Cache::forget('catalog_partnames_v3');
+        Cache::forget('home_stats');
+        Cache::forget('sitemap_xml');
 
         $this->info("Готово. Всего товаров: {$total}");
     }
 
-    protected function syncCarsrcs(BazonService $bazon): void
+    protected function syncCarsrcs(BazonService $bazon): array
     {
+        $ids = [];
         $offset = 0;
         $limit = 500;
 
@@ -55,7 +69,7 @@ class SyncBazonProducts extends Command
             $found = $data['found'] ?? 0;
 
             foreach ($carsrcs as $carData) {
-                Carsrc::updateOrCreate(
+                $carsrc = Carsrc::updateOrCreate(
                     ['bazon_id' => $carData['id']],
                     [
                         'number' => $carData['number'] ?? null,
@@ -68,13 +82,16 @@ class SyncBazonProducts extends Command
                         'color' => $carData['color'] ?? null,
                     ]
                 );
+                $ids[(int) $carData['id']] = $carsrc->id;
             }
 
             $offset += $limit;
         } while ($offset < $found);
+
+        return $ids;
     }
 
-    protected function saveProduct(array $data): void
+    protected function saveProduct(array $data, array $carsrcIds = [], float $localReserved = 0): void
     {
         // Определяем категорию по типу товара
         $categorySlug = match ($data['type']) {
@@ -92,9 +109,9 @@ class SyncBazonProducts extends Command
             'type' => $data['type'],
             'price' => $data['price'] ?? 0,
             'amount' => $data['amount'] ?? 0,
-            'reserved' => $data['reserved'] ?? 0,
+            'reserved' => (float) ($data['reserved'] ?? 0) + $localReserved,
             'pictures_urls' => $data['pictures_urls'] ?? [],
-            'carsrc_id' => $data['carsrc_id'] ?? null,
+            'carsrc_id' => isset($data['carsrc_id']) ? ($carsrcIds[(int) $data['carsrc_id']] ?? null) : null,
             'category_slug' => $categorySlug,
             // Денормализованные колонки для быстрой фильтрации и поиска
             'partname_name' => $data['partname_name'] ?? null,

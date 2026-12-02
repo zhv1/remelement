@@ -14,6 +14,7 @@ nova.json
 
 # --- Сборка ---
 /public/build
+/bootstrap/ssr
 /public/css/filament
 /public/fonts/filament
 /public/hot
@@ -26,9 +27,12 @@ nova.json
 /database/*.sqlite
 /database/*.sqlite-*
 
-# --- Логи и кеш ---
+# --- Логи, кеш и результаты тестов ---
 *.log
 .phpunit.result.cache
+/playwright-report
+/test-results
+/database/e2e.sqlite*
 # Служебные папки storage/bootstrap-cache игнорируются своими .gitignore-заглушками
 
 # --- Системные и IDE ---

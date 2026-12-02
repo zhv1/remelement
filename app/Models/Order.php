@@ -6,6 +6,35 @@ use Illuminate\Database\Eloquent\Model;
 
 class Order extends Model
 {
+    public const STATUS_NEW = 'new';
+
+    public const STATUS_PROCESSING = 'processing';
+
+    public const STATUS_READY = 'ready';
+
+    public const STATUS_COMPLETED = 'completed';
+
+    public const STATUS_CANCELLED = 'cancelled';
+
+    public const STATUSES = [
+        self::STATUS_NEW,
+        self::STATUS_PROCESSING,
+        self::STATUS_READY,
+        self::STATUS_COMPLETED,
+        self::STATUS_CANCELLED,
+    ];
+
+    public const ACTIVE_STATUSES = [
+        self::STATUS_NEW,
+        self::STATUS_PROCESSING,
+        self::STATUS_READY,
+    ];
+
+    public const TERMINAL_STATUSES = [
+        self::STATUS_COMPLETED,
+        self::STATUS_CANCELLED,
+    ];
+
     protected $fillable = [
         'user_id', 'number', 'customer_name', 'customer_lastname', 'customer_middlename',
         'customer_phone', 'customer_email',
@@ -30,10 +59,13 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
-    public static function generateNumber(): string
+    public function hasActiveReservation(): bool
     {
-        $lastOrder = static::orderBy('id', 'desc')->first();
-        $nextId = $lastOrder ? $lastOrder->id + 1 : 1;
-        return 'ORD-' . str_pad($nextId, 5, '0', STR_PAD_LEFT);
+        return in_array($this->status, self::ACTIVE_STATUSES, true);
+    }
+
+    public static function generateNumber(int $id): string
+    {
+        return 'ORD-'.str_pad($id, 5, '0', STR_PAD_LEFT);
     }
 }

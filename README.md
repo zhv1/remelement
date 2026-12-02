@@ -11,9 +11,9 @@
 - **Backend:** Laravel 13, PHP 8.3+
 - **Frontend:** Inertia.js, React 19, TypeScript, Tailwind CSS 4, Vite
 - **Админка:** Filament 5
-- **Тесты:** Pest 4 (59 тестов)
+- **Тесты:** Pest 4 и Playwright (Chromium)
 - **База данных:** SQLite (разработка) → MySQL (планируется)
-- **CI:** GitHub Actions (тесты + типы + линт + сборка)
+- **CI:** GitHub Actions (Pest, типы, линт, SSR-сборка, браузерные тесты)
 
 ## Возможности
 
@@ -22,14 +22,32 @@
   регистра кириллицы через колонку `search_index`, поиск по названию / артикулу / бренду
 - **Живое автодополнение** в шапке и на главной (дебаунс, отмена запросов)
 - **Похожие товары** с приоритетом парной зеркальной детали (лев. ↔ прав., перед. ↔ зад.)
-- **Корзина** с лимитом количества по остаткам на складе
+- **Корзина** с лимитом количества по доступному остатку
 - **Заказы** с резервированием остатков (блокировка гонок через `lockForUpdate`),
   защита от IDOR и троттлинг
 - **Личный кабинет**: регистрация, история заказов
 - **Админка Filament** (`/admin`): управление заказами и их статусами
 - **Синхронизация с Bazon API** — по расписанию (ночью) или вручную
+- **SEO:** метатеги, Open Graph, JSON-LD, canonical URL и `/sitemap.xml`;
+  серверный рендеринг Inertia (SSR) для исходного HTML
 - Страницы: главная, каталог, карточка товара, о компании, доставка, контакты
   с переключаемыми картами (2ГИС / Яндекс)
+
+## Учёт остатков и заказов
+
+Доступный остаток товара: `available = max(0, amount - reserved)`.
+
+- Новый заказ резервирует товар в транзакции; статусы `new`, `processing` и `ready`
+  считаются активными.
+- Отмена заказа освобождает резерв, выполнение уменьшает и `amount`, и `reserved`.
+- Выполненный или отменённый заказ нельзя вернуть в работу.
+- Письмо о новом заказе ставится в очередь после фиксации транзакции: сбой почты
+  не отменяет заказ.
+
+При синхронизации Bazon задаёт базовые `amount` и внешний `reserved`, а сайт добавляет
+к резерву позиции своих активных заказов. **Выполненный заказ необходимо провести
+в Bazon до следующей полной синхронизации**, иначе внешний остаток будет восстановлен
+без учёта этой продажи.
 
 ## Локальный запуск
 
@@ -42,9 +60,19 @@ cp .env.example .env
 php artisan key:generate
 touch database/database.sqlite   # или файл из DB_DATABASE в .env
 php artisan migrate
-npm run build                    # прод-сборка
+npm run build                    # клиентская прод-сборка
 # или: npm run dev               # dev-сервер с HMR
 ```
+
+Для SSR соберите оба пакета и запустите отдельный SSR-процесс:
+
+```bash
+npm run build:ssr
+php artisan inertia:start-ssr
+```
+
+В `.env` должно быть `INERTIA_SSR_ENABLED=true`. Для локальной разработки со всеми
+процессами также предусмотрен `composer dev:ssr`.
 
 Синхронизация товаров из Bazon:
 
@@ -58,13 +86,25 @@ php artisan bazon:sync-products
 ## Тесты и проверки
 
 ```bash
-php artisan test      # Pest: 59 тестов
-npx tsc --noEmit      # типы TypeScript
-npm run lint          # ESLint
-npm run build         # сборка фронтенда
+php artisan test           # Pest: Feature и Unit
+npm run type-check         # типы TypeScript
+npm run lint               # ESLint
+npm run build:ssr          # клиентский и SSR-пакеты
+
+npx playwright install chromium  # один раз на новой машине
+npm run test:e2e           # покупка, мобильный каталог, SEO и sitemap
 ```
 
-Всё это автоматически прогоняется в GitHub Actions на каждый пуш
+Playwright сам запускает сервер на порту `8001`, заново создаёт `database/e2e.sqlite`,
+выполняет миграции и удаляет файл после прогона. Основная база из `.env` не используется.
+Если `php` отсутствует в `PATH`, передайте полный путь к исполняемому файлу PHP
+(не к `.bat`-обёртке). Пример для Git Bash:
+
+```bash
+PHP_BINARY=/полный/путь/к/php.exe npm run test:e2e
+```
+
+Все проверки автоматически запускаются в GitHub Actions на каждый пуш
 (`.github/workflows/ci.yml`).
 
 ## Админка
@@ -81,12 +121,14 @@ php artisan make:filament-user
 ## Структура
 
 ```
-app/Http/Controllers/   CatalogController (каталог, поиск, автодополнение), OrderController
+app/Http/Controllers/   CatalogController, OrderController, SitemapController
+app/Services/           поиск, похожие товары, остатки, заказы, Bazon
 app/Console/Commands/   SyncBazonProducts (синхронизация Bazon)
 app/Filament/           админка заказов
 resources/js/pages/     страницы Inertia (Home, Catalog, Checkout, Contacts…)
-resources/js/components/ SiteHeader, SearchAutocomplete, ProductCard, CartDrawer…
+resources/js/components/ SiteHeader, SearchAutocomplete, ProductCard, Seo…
 tests/Feature/          Pest-тесты: заказы, каталог, поиск, админка, страницы
+tests/e2e/              Playwright: изолированное окружение и браузерные сценарии
 ```
 
 ## Роадмап

@@ -1,4 +1,5 @@
-import { Head, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
+import Seo from '@/components/Seo';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 
@@ -35,7 +36,11 @@ const stats = [
 export default function About() {
   return (
     <>
-      <Head title="О компании — Ремэлемент" />
+      <Seo
+        title="О компании Ремэлемент — производство кузовных деталей"
+        description="Ремэлемент — производитель порогов, арок и ремонтных элементов кузова в Новосибирске. Собственное производство, контроль геометрии и доставка по России и СНГ."
+        path="/about"
+      />
       <SiteHeader />
 
       {/* Hero */}

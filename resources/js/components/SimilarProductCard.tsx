@@ -9,7 +9,7 @@ interface Props {
 
 export default function SimilarProductCard({ product, highlight = false }: Props) {
   const image = product.pictures_urls?.[0] || '/images/placeholder.png';
-  const inStock = product.amount > 0;
+  const inStock = product.available > 0;
 
   return (
     <Link
