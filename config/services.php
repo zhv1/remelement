@@ -34,10 +34,10 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
-	'bazon' => [
-		'auth_url' => env('BAZON_AUTH_URL', 'https://a.baz-on.ru'),
-		'api_url'  => env('BAZON_API_URL', 'https://avoilnsk.baz-on.ru/external-api/v1'),
-		'login'    => env('BAZON_LOGIN'),
-		'password' => env('BAZON_PASSWORD'),
-	],
+    'bazon' => [
+        'auth_url' => env('BAZON_AUTH_URL', 'https://a.baz-on.ru'),
+        'api_url' => env('BAZON_API_URL', 'https://avoilnsk.baz-on.ru/external-api/v1'),
+        'login' => env('BAZON_LOGIN'),
+        'password' => env('BAZON_PASSWORD'),
+    ],
 ];

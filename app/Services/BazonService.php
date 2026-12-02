@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Log;
 class BazonService
 {
     protected string $baseUrl;
+
     protected BazonAuthService $authService;
 
     public function __construct(BazonAuthService $authService)
@@ -19,14 +20,14 @@ class BazonService
     /**
      * JSON-RPC запрос к Bazon
      *
-     * @param string $method  Имя метода API (getProductsWithChars, getCarsrcs и т.д.)
-     * @param array  $params  Параметры метода
-     * @return array          Развёрнутый результат (response[0].result)
+     * @param  string  $method  Имя метода API (getProductsWithChars, getCarsrcs и т.д.)
+     * @param  array  $params  Параметры метода
+     * @return array Развёрнутый результат (response[0].result)
      */
     protected function request(string $method, array $params = []): array
     {
         $token = $this->authService->getAccessToken();
-        if (!$token) {
+        if (! $token) {
             throw new \Exception('Не удалось получить токен Bazon');
         }
 
@@ -49,7 +50,7 @@ class BazonService
             $this->authService->forgetTokens();
 
             $token = $this->authService->getAccessToken();
-            if (!$token) {
+            if (! $token) {
                 throw new \Exception('Не удалось обновить токен Bazon после 401');
             }
 
@@ -99,6 +100,7 @@ class BazonService
         if ($offset > 0) {
             $params['offset'] = $offset;
         }
+
         return $this->request('getProductsWithChars', $params);
     }
 
@@ -111,6 +113,7 @@ class BazonService
         if ($offset > 0) {
             $params['offset'] = $offset;
         }
+
         return $this->request('getCarsrcs', $params);
     }
 
@@ -123,6 +126,7 @@ class BazonService
         if ($offset > 0) {
             $params['offset'] = $offset;
         }
+
         return $this->request('getSaleDocuments', $params);
     }
 
@@ -143,6 +147,7 @@ class BazonService
         if ($offset > 0) {
             $params['offset'] = $offset;
         }
+
         return $this->request('getContractors', $params);
     }
 
@@ -155,6 +160,7 @@ class BazonService
         if ($offset > 0) {
             $params['offset'] = $offset;
         }
+
         return $this->request('getManagers', $params);
     }
 }

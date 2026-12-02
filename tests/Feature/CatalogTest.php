@@ -355,6 +355,27 @@ test('catalog search expands synonyms', function () {
         );
 });
 
+test('catalog search expands established auto part associations', function (string $search, string $productName) {
+    makeCatalogProduct(['name' => $productName]);
+
+    $this->get('/catalog?'.http_build_query(['search' => $search]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('products.data', 1)
+            ->where('products.data.0.name', $productName)
+        );
+})->with([
+    'singular wiper query' => ['дворник', 'Щётка стеклоочистителя'],
+    'full wiper term' => ['стеклоочиститель', 'Дворник задний'],
+    'battery abbreviation' => ['акб', 'Аккумулятор 60 Ач'],
+    'battery full term' => ['аккумулятор', 'АКБ 60 Ач'],
+    'tire colloquial term' => ['покрышка', 'Шина R16'],
+    'rubber colloquial term' => ['резина', 'Покрышка R16'],
+    'cv joint colloquial term' => ['граната', 'ШРУС наружный'],
+    'cv joint abbreviation' => ['шрус', 'Граната наружная'],
+    'clutch cover' => ['корзина', 'Сцепление Toyota'],
+]);
+
 test('catalog hides fully reserved products and exposes actual availability', function () {
     makeCatalogProduct(['name' => 'Доступная деталь', 'amount' => 5, 'reserved' => 2]);
     makeCatalogProduct(['name' => 'Полностью зарезервированная деталь', 'amount' => 3, 'reserved' => 3]);

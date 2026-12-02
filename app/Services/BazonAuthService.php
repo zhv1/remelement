@@ -2,14 +2,16 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class BazonAuthService
 {
     protected string $authBaseUrl;
+
     protected string $login;
+
     protected string $password;
 
     public function __construct()
@@ -59,6 +61,7 @@ class BazonAuthService
 
         if ($response->failed()) {
             Log::error('Bazon login failed', ['body' => $response->body()]);
+
             return null;
         }
 
@@ -66,6 +69,7 @@ class BazonAuthService
 
         if (empty($data['AT'])) {
             Log::error('Bazon login: no AT in response', ['body' => $response->body()]);
+
             return null;
         }
 
@@ -73,7 +77,7 @@ class BazonAuthService
         Cache::put('bazon_access_token', $data['AT'], 840);
 
         // Кешируем RT на 30 дней
-        if (!empty($data['RT'])) {
+        if (! empty($data['RT'])) {
             Cache::put('bazon_refresh_token', $data['RT'], now()->addDays(30));
         }
 
@@ -101,6 +105,7 @@ class BazonAuthService
             ]);
             // Refresh не сработал — удаляем старый RT, чтобы не пытаться снова
             Cache::forget('bazon_refresh_token');
+
             return null;
         }
 
@@ -108,12 +113,13 @@ class BazonAuthService
 
         if (empty($data['AT'])) {
             Cache::forget('bazon_refresh_token');
+
             return null;
         }
 
         Cache::put('bazon_access_token', $data['AT'], 840);
 
-        if (!empty($data['RT'])) {
+        if (! empty($data['RT'])) {
             Cache::put('bazon_refresh_token', $data['RT'], now()->addDays(30));
         }
 
@@ -139,7 +145,7 @@ class BazonAuthService
     public function revokeTokens(): bool
     {
         $refreshToken = Cache::get('bazon_refresh_token');
-        if (!$refreshToken) {
+        if (! $refreshToken) {
             return false;
         }
 
@@ -157,10 +163,12 @@ class BazonAuthService
                 'status' => $response->status(),
                 'body' => $response->body(),
             ]);
+
             return false;
         }
 
         Log::info('Bazon: tokens revoked');
+
         return true;
     }
 }

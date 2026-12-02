@@ -33,6 +33,7 @@ class SqliteToMysql extends Command
 
         if (! is_file($path)) {
             $this->error("Файл не найден: {$path}");
+
             return self::FAILURE;
         }
 
@@ -42,11 +43,12 @@ class SqliteToMysql extends Command
             && realpath($path) !== false
             && realpath((string) config("database.connections.{$default}.database")) === realpath($path)) {
             $this->error('Источник совпадает с текущей базой. Сначала переключите .env на MySQL.');
+
             return self::FAILURE;
         }
 
         if (! $this->option('force')
-            && ! $this->confirm('Данные будут записаны в ' . config('database.default') . '. Продолжить?')) {
+            && ! $this->confirm('Данные будут записаны в '.config('database.default').'. Продолжить?')) {
             return self::FAILURE;
         }
 
@@ -63,6 +65,7 @@ class SqliteToMysql extends Command
         }
 
         $this->info('Перенос завершён.');
+
         return self::SUCCESS;
     }
 
@@ -72,6 +75,7 @@ class SqliteToMysql extends Command
 
         if (! $src->getSchemaBuilder()->hasTable($table)) {
             $this->warn("Таблица {$table} отсутствует в SQLite-файле — пропускаю.");
+
             return;
         }
 

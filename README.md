@@ -92,7 +92,7 @@ npm run lint               # ESLint
 npm run build:ssr          # клиентский и SSR-пакеты
 
 npx playwright install chromium  # один раз на новой машине
-npm run test:e2e           # покупка, мобильный каталог, SEO и sitemap
+npm run test:e2e           # покупка, ассоциативный поиск, мобильный UI и SEO
 ```
 
 Playwright сам запускает сервер на порту `8001`, заново создаёт `database/e2e.sqlite`,

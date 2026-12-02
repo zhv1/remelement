@@ -6,7 +6,7 @@ test('sqlite-to-mysql command copies products with upsert', function () {
     // Создаём временный SQLite-файл-«источник» с парой товаров
     $path = tempnam(sys_get_temp_dir(), 'srcdb_');
 
-    $pdo = new PDO('sqlite:' . $path);
+    $pdo = new PDO('sqlite:'.$path);
     $pdo->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, bazon_id INTEGER, name TEXT, type TEXT DEFAULT 'part', price REAL, amount REAL)");
     $pdo->exec("INSERT INTO products VALUES (1, 101, 'Порог левый', 'part', 2500, 3)");
     $pdo->exec("INSERT INTO products VALUES (2, 102, 'Арка правая', 'part', 3100, 1)");

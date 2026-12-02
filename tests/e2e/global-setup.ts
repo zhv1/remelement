@@ -20,4 +20,9 @@ export default function globalSetup() {
     'tinker',
     "--execute=\\App\\Models\\Product::create(['bazon_id' => 990001, 'name' => 'E2E Тестовая арка', 'type' => 'part', 'price' => 2500, 'amount' => 5, 'reserved' => 0, 'pictures_urls' => [], 'partname_name' => 'Арка']);",
   ], options);
+  execFileSync(phpBinary, [
+    'artisan',
+    'tinker',
+    "--execute=\\App\\Models\\Product::create(['bazon_id' => 990002, 'name' => 'E2E Щётка стеклоочистителя', 'type' => 'part', 'price' => 1500, 'amount' => 5, 'reserved' => 0, 'pictures_urls' => [], 'partname_name' => 'Щётка стеклоочистителя']);",
+  ], options);
 }

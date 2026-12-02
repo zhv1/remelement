@@ -23,14 +23,14 @@ return new class extends Migration
             ->chunk(500, function ($products) {
                 foreach ($products as $product) {
                     $chars = json_decode($product->characteristics, true);
-                    if (!is_array($chars)) {
+                    if (! is_array($chars)) {
                         continue;
                     }
 
                     DB::table('products')->where('id', $product->id)->update([
                         'partname_name' => $chars['partname_name'] ?? null,
-                        'mfrnumber'     => $chars['mfrnumber'] ?? null,
-                        'manufacturer'  => $chars['manufacturer'] ?? null,
+                        'mfrnumber' => $chars['mfrnumber'] ?? null,
+                        'manufacturer' => $chars['manufacturer'] ?? null,
                     ]);
                 }
             });

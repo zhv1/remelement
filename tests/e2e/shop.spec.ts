@@ -22,6 +22,18 @@ test('guest searches for a product and completes checkout', async ({ page }) => 
   await expect(page.getByText('E2E Тестовая арка × 1')).toBeVisible();
 });
 
+test('catalog and autocomplete find wipers by a colloquial singular query', async ({ page }) => {
+  await page.goto('/');
+
+  const search = page.getByRole('searchbox', { name: 'Поиск по каталогу' }).first();
+  await search.fill('дворник');
+  await expect(page.getByRole('button', { name: /E2E Щётка стеклоочистителя/ })).toBeVisible();
+  await search.press('Enter');
+
+  await expect(page).toHaveURL(/\/catalog\?search=/);
+  await expect(page.getByRole('link', { name: 'E2E Щётка стеклоочистителя', exact: true })).toBeVisible();
+});
+
 test('mobile catalog keeps prices readable without horizontal overflow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/catalog?search=E2E+%D0%A2%D0%B5%D1%81%D1%82%D0%BE%D0%B2%D0%B0%D1%8F');
@@ -45,5 +57,5 @@ test('public pages expose SEO metadata and a sitemap', async ({ page }) => {
 
   await page.goto('/sitemap.xml');
   await expect(page.locator('loc').first()).toHaveText('http://127.0.0.1:8001');
-  await expect(page.locator('loc')).toHaveCount(6);
+  await expect(page.locator('loc')).toHaveCount(7);
 });
