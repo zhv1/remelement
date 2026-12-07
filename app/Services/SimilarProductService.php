@@ -38,7 +38,11 @@ class SimilarProductService
             if ($ownSide) {
                 $query->where(function ($q) use ($ownSide) {
                     $q->whereNull('left_right_rus')
-                        ->orWhere('left_right_rus', 'not like', $ownSide.'%');
+                        ->orWhere(function ($q) use ($ownSide) {
+                            foreach ($this->sidePrefixVariants($ownSide) as $prefix) {
+                                $q->where('left_right_rus', 'not like', $prefix.'%');
+                            }
+                        });
                 });
             }
 
@@ -51,12 +55,11 @@ class SimilarProductService
             $carTokens = array_values(array_diff($ownTokens, $partTokens, $this->brandTokens()));
 
             $findPair = function (string $column, string $oppositePrefix, ?string $keepColumn, ?string $keepPrefix) use ($base, $product, $carTokens) {
-                $query = $base()
-                    ->where('partname_name', $product->partname_name)
-                    ->where($column, 'like', $oppositePrefix.'%');
+                $query = $base()->where('partname_name', $product->partname_name);
+                $this->whereSidePrefix($query, $column, $oppositePrefix);
 
                 if ($keepColumn && $keepPrefix) {
-                    $query->where($keepColumn, 'like', $keepPrefix.'%');
+                    $this->whereSidePrefix($query, $keepColumn, $keepPrefix);
                 }
 
                 $candidates = collect();
@@ -172,6 +175,24 @@ class SimilarProductService
             'PEUGEOT', 'CITROEN', 'OPEL', 'VOLVO', 'SKODA', 'CHEVROLET',
             'LADA', 'ВАЗ', 'ГАЗ', 'УАЗ',
         ];
+    }
+
+    protected function whereSidePrefix($query, string $column, string $prefix): void
+    {
+        $query->where(function ($q) use ($column, $prefix) {
+            foreach ($this->sidePrefixVariants($prefix) as $variant) {
+                $q->orWhere($column, 'like', $variant.'%');
+            }
+        });
+    }
+
+    protected function sidePrefixVariants(string $prefix): array
+    {
+        return array_unique([
+            $prefix,
+            mb_strtoupper(mb_substr($prefix, 0, 1)).mb_substr($prefix, 1),
+            mb_strtoupper($prefix),
+        ]);
     }
 
     protected function oppositeSidePrefix(string $prefix): ?string

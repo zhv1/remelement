@@ -157,6 +157,36 @@ test('mirrored side part comes first in similar products', function () {
         );
 });
 
+test('mirror pair matches title case side values from bazon v2', function () {
+    $unrelated = makeCatalogProduct([
+        'name' => 'Порог кузовной TOYOTA RAV4',
+        'partname_name' => 'Порог кузовной',
+        'mfrnumber' => 'TOYRAV30P1',
+    ]);
+    $current = makeCatalogProduct([
+        'name' => 'Арка крыла TOYOTA RAV4 ACA30 задн. лев.',
+        'partname_name' => 'Арка крыла',
+        'left_right_rus' => 'Лев.',
+        'front_back_rus' => 'Задн.',
+        'mfrnumber' => 'TOYRAV30ARLZ',
+    ]);
+    $mirror = makeCatalogProduct([
+        'name' => 'Арка крыла TOYOTA RAV4 ACA30 задн. прав.',
+        'partname_name' => 'Арка крыла',
+        'left_right_rus' => 'Прав.',
+        'front_back_rus' => 'Задн.',
+        'mfrnumber' => 'TOYRAV30ARRZ',
+    ]);
+
+    expect($unrelated->id)->toBeLessThan($mirror->id);
+
+    $this->get("/catalog/{$current->id}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('similar.0.id', $mirror->id)
+        );
+});
+
 test('mirror pair prefers the same car over another model', function () {
     // Кейс: арка крыла Sprinter Carib — парная ей левая арка того же авто,
     // а не левая арка от Honda Fit
