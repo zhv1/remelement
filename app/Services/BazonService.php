@@ -2,8 +2,12 @@
 
 namespace App\Services;
 
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
+use UnexpectedValueException;
 
 class BazonService
 {
@@ -13,100 +17,43 @@ class BazonService
 
     public function __construct(BazonAuthService $authService)
     {
-        $this->baseUrl = config('services.bazon.api_url');
+        $this->baseUrl = rtrim(config('services.bazon.api_url'), '/');
         $this->authService = $authService;
     }
 
-    /**
-     * JSON-RPC запрос к Bazon
-     *
-     * @param  string  $method  Имя метода API (getProductsWithChars, getCarsrcs и т.д.)
-     * @param  array  $params  Параметры метода
-     * @return array Развёрнутый результат (response[0].result)
-     */
-    protected function request(string $method, array $params = []): array
-    {
-        $token = $this->authService->getAccessToken();
-        if (! $token) {
-            throw new \Exception('Не удалось получить токен Bazon');
-        }
-
-        $payload = [
-            'request' => [
-                [
-                    'method' => $method,
-                    'params' => $params,
-                ],
-            ],
-        ];
-
-        $response = Http::withToken($token)
-            ->timeout(60)
-            ->post($this->baseUrl, $payload);
-
-        // Если 401 — токен истёк, сбрасываем кеш и пробуем ещё раз
-        if ($response->status() === 401) {
-            Log::info('Bazon API: 401, refreshing token');
-            $this->authService->forgetTokens();
-
-            $token = $this->authService->getAccessToken();
-            if (! $token) {
-                throw new \Exception('Не удалось обновить токен Bazon после 401');
-            }
-
-            $response = Http::withToken($token)
-                ->timeout(60)
-                ->post($this->baseUrl, $payload);
-        }
-
-        if ($response->failed()) {
-            Log::error('Bazon API error', [
-                'method' => $method,
-                'status' => $response->status(),
-                'body' => $response->body(),
-            ]);
-            throw new \Exception("Ошибка API Bazon: {$response->status()}");
-        }
-
-        $data = $response->json();
-
-        // Разворачиваем JSON-RPC ответ: response[0].result
-        if (isset($data['response'][0]['result'])) {
-            $result = $data['response'][0]['result'];
-
-            // Если внутри result есть error — выбрасываем исключение
-            if (isset($result['error'])) {
-                Log::error('Bazon API method error', [
-                    'method' => $method,
-                    'error' => $result['error'],
-                ]);
-                throw new \Exception("Ошибка метода Bazon {$method}: {$result['error']}");
-            }
-
-            return $result;
-        }
-
-        // Если response нет — возвращаем как есть (для отладки)
-        return $data;
-    }
-
-    /**
-     * Получить товары с развёрнутыми характеристиками
-     */
     public function getProductsWithChars(int $offset = 0, int $limit = 500): array
     {
-        $params = ['order' => 'asc', 'limit' => $limit];
-        // Bazon не принимает offset = 0
+        $params = ['order_by' => 'id', 'order' => 'asc', 'limit' => $limit, 'with' => 'chars_full'];
         if ($offset > 0) {
             $params['offset'] = $offset;
         }
 
-        return $this->request('getProductsWithChars', $params);
+        $data = $this->get('getProducts', $params);
+
+        if (! isset($data['products']) || ! is_array($data['products'])) {
+            throw new UnexpectedValueException('Bazon getProducts: отсутствует список products');
+        }
+
+        $data['products_with_chars'] = array_map(
+            fn (array $product) => $this->normalizeProduct($product),
+            $data['products']
+        );
+        unset($data['products']);
+
+        return $data;
     }
 
-    /**
-     * Получить автомобили-доноры
-     */
+    public function getProduct(int $id): array
+    {
+        $data = $this->get('getProduct', ['id' => $id, 'with' => 'chars_full']);
+
+        if (! isset($data['product']) || ! is_array($data['product'])) {
+            throw new UnexpectedValueException("Bazon getProduct: отсутствует товар {$id}");
+        }
+
+        return $this->normalizeProduct($data['product']);
+    }
+
     public function getCarsrcs(int $offset = 0, int $limit = 500): array
     {
         $params = ['order' => 'asc', 'limit' => $limit];
@@ -114,33 +61,24 @@ class BazonService
             $params['offset'] = $offset;
         }
 
-        return $this->request('getCarsrcs', $params);
+        return $this->get('getCarsrcs', $params);
     }
 
-    /**
-     * Получить документы сделок
-     */
     public function getSaleDocuments(int $offset = 0, int $limit = 500): array
     {
-        $params = ['order' => 'desc', 'limit' => $limit];
+        $params = ['order_by' => 'id', 'order' => 'desc', 'limit' => $limit];
         if ($offset > 0) {
             $params['offset'] = $offset;
         }
 
-        return $this->request('getSaleDocuments', $params);
+        return $this->get('getSales', $params);
     }
 
-    /**
-     * Получить склады
-     */
     public function getStorages(): array
     {
-        return $this->request('getStorages', []);
+        return $this->get('getStorages');
     }
 
-    /**
-     * Получить контрагентов
-     */
     public function getContractors(int $offset = 0, int $limit = 500): array
     {
         $params = ['order' => 'asc', 'limit' => $limit];
@@ -148,19 +86,120 @@ class BazonService
             $params['offset'] = $offset;
         }
 
-        return $this->request('getContractors', $params);
+        return $this->get('getContractors', $params);
     }
 
-    /**
-     * Получить менеджеров
-     */
-    public function getManagers(int $offset = 0, int $limit = 500): array
+    public function createSale(array $payload): array
     {
-        $params = ['order' => 'asc', 'limit' => $limit];
-        if ($offset > 0) {
-            $params['offset'] = $offset;
+        return $this->request('POST', 'saleCreate', $payload);
+    }
+
+    protected function get(string $method, array $params = []): array
+    {
+        return $this->request('GET', $method, $params);
+    }
+
+    protected function request(string $httpMethod, string $method, array $params): array
+    {
+        $isRead = $httpMethod === 'GET';
+        $maxAttempts = $isRead ? 3 : 1;
+        $attempt = 1;
+        $refreshed = false;
+
+        while ($attempt <= $maxAttempts) {
+            $token = $this->authService->getAccessToken();
+            if (! $token) {
+                throw new RuntimeException('Не удалось получить токен Bazon');
+            }
+
+            try {
+                $response = $this->send($httpMethod, $method, $params, $token);
+            } catch (ConnectionException $exception) {
+                if (! $isRead || $attempt === $maxAttempts) {
+                    throw new RuntimeException("Bazon {$method}: ошибка соединения", previous: $exception);
+                }
+
+                $this->waitBeforeRetry($attempt);
+                $attempt++;
+
+                continue;
+            }
+
+            if ($response->status() === 401 && ! $refreshed) {
+                $refreshed = true;
+                $this->authService->forgetTokens();
+
+                continue;
+            }
+
+            if ($isRead && in_array($response->status(), [429, 503], true) && $attempt < $maxAttempts) {
+                $this->waitBeforeRetry($attempt, $response);
+                $attempt++;
+
+                continue;
+            }
+
+            if ($response->failed()) {
+                $error = $response->json('error');
+                Log::error('Bazon API error', [
+                    'method' => $method,
+                    'status' => $response->status(),
+                    'error' => is_array($error) ? ($error['code'] ?? null) : $error,
+                ]);
+
+                throw new RuntimeException("Ошибка API Bazon {$method}: {$response->status()}");
+            }
+
+            $data = $response->json();
+            if (! is_array($data)) {
+                throw new UnexpectedValueException("Bazon {$method}: некорректный JSON-ответ");
+            }
+
+            return $data;
         }
 
-        return $this->request('getManagers', $params);
+        throw new RuntimeException("Bazon {$method}: исчерпаны попытки запроса");
+    }
+
+    protected function send(string $httpMethod, string $method, array $params, string $token): Response
+    {
+        $request = Http::withToken($token)->timeout(60);
+        $url = "{$this->baseUrl}/{$method}";
+
+        return $httpMethod === 'GET'
+            ? $request->get($url, $params)
+            : $request->post($url, $params);
+    }
+
+    protected function waitBeforeRetry(int $attempt, ?Response $response = null): void
+    {
+        $retryAfter = $response?->header('Retry-After');
+        $milliseconds = is_numeric($retryAfter)
+            ? max(0, (int) $retryAfter * 1000)
+            : (250 * (2 ** ($attempt - 1))) + random_int(0, 100);
+
+        usleep($milliseconds * 1000);
+    }
+
+    protected function normalizeProduct(array $product): array
+    {
+        $chars = $product['chars'] ?? [];
+        $part = $chars['chars_part'] ?? [];
+        $wheel = $chars['chars_wheel'] ?? [];
+
+        unset($product['chars'], $chars['chars_part'], $chars['chars_wheel']);
+
+        $normalized = array_merge($product, $chars, $part, $wheel);
+        $normalized['carsrc_id'] = $part['carsrc'] ?? null;
+        $normalized['left_right_rus'] = $part['left_right'] ?? null;
+        $normalized['front_back_rus'] = $part['front_back'] ?? null;
+        $normalized['tire_season_rus'] = $wheel['tire_season'] ?? null;
+
+        $crossnumbers = $part['crossnumbers'] ?? [];
+        $normalized['crossnumbers'] = is_string($crossnumbers)
+            ? array_values(array_filter(array_map('trim', preg_split('/[\r\n,;]+/', $crossnumbers) ?: [])))
+            : $crossnumbers;
+
+        return $normalized;
     }
 }

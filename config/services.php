@@ -36,8 +36,13 @@ return [
     ],
     'bazon' => [
         'auth_url' => env('BAZON_AUTH_URL', 'https://a.baz-on.ru'),
-        'api_url' => env('BAZON_API_URL', 'https://avoilnsk.baz-on.ru/external-api/v1'),
+        'api_url' => env('BAZON_API_V2_URL', 'https://avoilnsk.baz-on.ru/external-api/v2'),
         'login' => env('BAZON_LOGIN'),
         'password' => env('BAZON_PASSWORD'),
+        'orders' => [
+            'enabled' => env('BAZON_ORDER_EXPORT_ENABLED', false),
+            'storage_id' => env('BAZON_ORDER_STORAGE_ID'),
+            'source' => env('BAZON_ORDER_SOURCE', 'bazon-prototype'),
+        ],
     ],
 ];

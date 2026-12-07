@@ -60,6 +60,16 @@ test('sync maps external donor ids to local carsrc ids', function () {
             'carsrc_id' => 700,
         ]],
     ]);
+    $bazon->shouldReceive('getProduct')->once()->with(900)->andReturn([
+        'id' => 900,
+        'name' => 'Крыло Toyota Corolla',
+        'type' => 'part',
+        'price' => 2500,
+        'amount' => 1,
+        'reserved' => 0,
+        'carsrc_id' => 700,
+        'pictures_urls' => ['https://cdn.example.test/products/900.jpg'],
+    ]);
     $this->instance(BazonService::class, $bazon);
 
     $this->artisan('bazon:sync-products')->assertSuccessful();
@@ -68,7 +78,8 @@ test('sync maps external donor ids to local carsrc ids', function () {
     expect($carsrc->id)->not->toBe(700)
         ->and($product->carsrc_id)->toBe($carsrc->id)
         ->and($product->carsrc->bazon_id)->toBe(700)
-        ->and($product->carsrc->model)->toBe('Corolla');
+        ->and($product->carsrc->model)->toBe('Corolla')
+        ->and($product->pictures_urls)->toBe(['https://cdn.example.test/products/900.jpg']);
 });
 
 test('sync adds active website reservations to external bazon reserve', function () {
@@ -79,6 +90,7 @@ test('sync adds active website reservations to external bazon reserve', function
         'price' => 1000,
         'amount' => 10,
         'reserved' => 4,
+        'pictures_urls' => ['https://cdn.example.test/products/901.jpg'],
     ]);
     createSyncOrder($product, Order::STATUS_READY, 2);
     createSyncOrder($product, Order::STATUS_CANCELLED, 3);
@@ -105,5 +117,6 @@ test('sync adds active website reservations to external bazon reserve', function
     $this->artisan('bazon:sync-products')->assertSuccessful();
 
     expect((float) $product->refresh()->reserved)->toBe(3.0)
-        ->and((float) $product->amount)->toBe(9.0);
+        ->and((float) $product->amount)->toBe(9.0)
+        ->and($product->pictures_urls)->toBe(['https://cdn.example.test/products/901.jpg']);
 });

@@ -39,6 +39,10 @@ class SyncBazonProducts extends Command
 
             foreach ($products as $productData) {
                 $productId = $productIds[$productData['id']] ?? null;
+                if (! $productId && ! array_key_exists('pictures_urls', $productData)) {
+                    $productData = $bazon->getProduct((int) $productData['id']);
+                }
+
                 $localReserved = $productId ? (float) ($localReservations[$productId] ?? 0) : 0;
                 $this->saveProduct($productData, $carsrcIds, $localReserved);
                 $total++;
@@ -110,7 +114,6 @@ class SyncBazonProducts extends Command
             'price' => $data['price'] ?? 0,
             'amount' => $data['amount'] ?? 0,
             'reserved' => (float) ($data['reserved'] ?? 0) + $localReserved,
-            'pictures_urls' => $data['pictures_urls'] ?? [],
             'carsrc_id' => isset($data['carsrc_id']) ? ($carsrcIds[(int) $data['carsrc_id']] ?? null) : null,
             'category_slug' => $categorySlug,
             // Денормализованные колонки для быстрой фильтрации и поиска
@@ -120,6 +123,10 @@ class SyncBazonProducts extends Command
             'left_right_rus' => $data['left_right_rus'] ?? null,
             'front_back_rus' => $data['front_back_rus'] ?? null,
         ];
+
+        if (array_key_exists('pictures_urls', $data)) {
+            $productData['pictures_urls'] = $data['pictures_urls'];
+        }
 
         $characteristics = [];
 
