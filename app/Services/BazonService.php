@@ -21,9 +21,14 @@ class BazonService
         $this->authService = $authService;
     }
 
-    public function getProductsWithChars(int $offset = 0, int $limit = 500): array
+    public function getProductsWithChars(int $offset = 0, int $limit = 500, array $filters = []): array
     {
-        $params = ['order_by' => 'id', 'order' => 'asc', 'limit' => $limit, 'with' => 'chars_full'];
+        $params = array_merge(['order_by' => 'id', 'order' => 'asc', 'limit' => $limit, 'with' => 'chars_full'], $filters);
+        foreach ($params as $key => $value) {
+            if (is_bool($value)) {
+                $params[$key] = $value ? 'true' : 'false';
+            }
+        }
         if ($offset > 0) {
             $params['offset'] = $offset;
         }
@@ -54,9 +59,9 @@ class BazonService
         return $this->normalizeProduct($data['product']);
     }
 
-    public function getCarsrcs(int $offset = 0, int $limit = 500): array
+    public function getCarsrcs(int $offset = 0, int $limit = 500, array $filters = []): array
     {
-        $params = ['order' => 'asc', 'limit' => $limit];
+        $params = array_merge(['order' => 'asc', 'limit' => $limit], $filters);
         if ($offset > 0) {
             $params['offset'] = $offset;
         }

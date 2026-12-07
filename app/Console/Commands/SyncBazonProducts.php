@@ -7,19 +7,58 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Services\BazonService;
+use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 class SyncBazonProducts extends Command
 {
-    protected $signature = 'bazon:sync-products';
+    protected const CURSOR_KEY = 'bazon_products_synced_until';
 
-    protected $description = 'Синхронизация товаров из Bazon';
+    protected const OVERLAP_SECONDS = 300;
 
-    public function handle(BazonService $bazon)
+    protected $signature = 'bazon:sync-products
+                            {--incremental : Загрузить только изменения после последнего успешного запуска}
+                            {--since= : Начало окна изменений в формате YYYY-MM-DDTHH:MM:SS (UTC)}';
+
+    protected $description = 'Синхронизация товаров из Bazon API v2';
+
+    public function handle(BazonService $bazon): int
     {
+        $syncedUntil = CarbonImmutable::now('UTC');
+        $cursor = $this->option('since') ?: Cache::get(self::CURSOR_KEY);
+        $incremental = $this->option('incremental') || $this->option('since');
+
+        if ($incremental && ! $cursor) {
+            $this->info('Курсор отсутствует. Выполняется первоначальная полная синхронизация.');
+            $incremental = false;
+        }
+
+        $productFilters = [];
+        $carsrcFilters = [];
+
+        if ($incremental) {
+            $since = CarbonImmutable::parse($cursor, 'UTC')->subSeconds(self::OVERLAP_SECONDS);
+            $max = $syncedUntil->format('Y-m-d\TH:i:s');
+            $productFilters = [
+                'min_updated_at' => $since->format('Y-m-d\TH:i:s'),
+                'max_updated_at' => $max,
+                'order_by' => 'updated_at',
+                'order' => 'asc',
+            ];
+            $carsrcFilters = [
+                'min_created_at' => $since->format('Y-m-d\TH:i:s'),
+                'max_created_at' => $max,
+            ];
+            $this->info("Инкрементальная синхронизация: {$productFilters['min_updated_at']} — {$max} UTC");
+        } else {
+            $this->info('Полная синхронизация.');
+        }
+
+        $carsrcIds = Carsrc::query()->pluck('id', 'bazon_id')->all();
         $this->info('Синхронизация автомобилей-доноров...');
-        $carsrcIds = $this->syncCarsrcs($bazon);
+        $carsrcIds = $this->syncCarsrcs($bazon, $carsrcFilters, $carsrcIds);
         $productIds = Product::query()->pluck('id', 'bazon_id');
         $localReservations = OrderItem::query()
             ->whereHas('order', fn ($query) => $query->whereIn('status', Order::ACTIVE_STATUSES))
@@ -28,47 +67,40 @@ class SyncBazonProducts extends Command
             ->pluck('quantity', 'product_id');
 
         $this->info('Синхронизация товаров...');
-        $offset = 0;
-        $limit = 500;
-        $total = 0;
+        $total = $this->syncProducts($bazon, $productFilters, $carsrcIds, $productIds, $localReservations);
 
-        do {
-            $data = $bazon->getProductsWithChars($offset, $limit);
-            $products = $data['products_with_chars'] ?? [];
-            $found = $data['found'] ?? 0;
+        if ($incremental) {
+            $archived = $this->syncProducts(
+                $bazon,
+                [...$productFilters, 'only_archived' => true],
+                $carsrcIds,
+                $productIds,
+                $localReservations,
+                true
+            );
+            $this->info("Архивных изменений: {$archived}");
+        }
 
-            foreach ($products as $productData) {
-                $productId = $productIds[$productData['id']] ?? null;
-                if (! $productId && ! array_key_exists('pictures_urls', $productData)) {
-                    $productData = $bazon->getProduct((int) $productData['id']);
-                }
-
-                $localReserved = $productId ? (float) ($localReservations[$productId] ?? 0) : 0;
-                $this->saveProduct($productData, $carsrcIds, $localReserved);
-                $total++;
-            }
-
-            $offset += $limit;
-            $this->info("Обработано: {$offset} из {$found}");
-        } while ($offset < $found);
-
-        // Сбрасываем кеши, которые зависят от состава товаров
         Cache::forget('catalog_categories');
         Cache::forget('catalog_partnames_v3');
         Cache::forget('home_stats');
         Cache::forget('sitemap_xml');
+        Cache::forever(self::CURSOR_KEY, $syncedUntil->format('Y-m-d\TH:i:s'));
 
-        $this->info("Готово. Всего товаров: {$total}");
+        $this->info("Готово. Обработано товаров: {$total}");
+
+        return self::SUCCESS;
     }
 
-    protected function syncCarsrcs(BazonService $bazon): array
+    protected function syncCarsrcs(BazonService $bazon, array $filters, array $ids): array
     {
-        $ids = [];
         $offset = 0;
         $limit = 500;
 
         do {
-            $data = $bazon->getCarsrcs($offset, $limit);
+            $data = $filters
+                ? $bazon->getCarsrcs($offset, $limit, $filters)
+                : $bazon->getCarsrcs($offset, $limit);
             $carsrcs = $data['carsrcs'] ?? [];
             $found = $data['found'] ?? 0;
 
@@ -95,9 +127,45 @@ class SyncBazonProducts extends Command
         return $ids;
     }
 
-    protected function saveProduct(array $data, array $carsrcIds = [], float $localReserved = 0): void
+    protected function syncProducts(
+        BazonService $bazon,
+        array $filters,
+        array $carsrcIds,
+        Collection $productIds,
+        Collection $localReservations,
+        bool $archived = false
+    ): int {
+        $offset = 0;
+        $limit = 500;
+        $total = 0;
+
+        do {
+            $data = $filters
+                ? $bazon->getProductsWithChars($offset, $limit, $filters)
+                : $bazon->getProductsWithChars($offset, $limit);
+            $products = $data['products_with_chars'] ?? [];
+            $found = $data['found'] ?? 0;
+
+            foreach ($products as $productData) {
+                $productId = $productIds[$productData['id']] ?? null;
+                if (! $productId && ! array_key_exists('pictures_urls', $productData)) {
+                    $productData = $bazon->getProduct((int) $productData['id']);
+                }
+
+                $localReserved = $productId ? (float) ($localReservations[$productId] ?? 0) : 0;
+                $this->saveProduct($productData, $carsrcIds, $localReserved, $archived);
+                $total++;
+            }
+
+            $offset += $limit;
+            $this->info('Обработано: '.min($offset, $found)." из {$found}");
+        } while ($offset < $found);
+
+        return $total;
+    }
+
+    protected function saveProduct(array $data, array $carsrcIds = [], float $localReserved = 0, bool $archived = false): void
     {
-        // Определяем категорию по типу товара
         $categorySlug = match ($data['type']) {
             'part' => 'zapchasti',
             'tire' => 'shiny',
@@ -112,11 +180,10 @@ class SyncBazonProducts extends Command
             'name' => $data['name'],
             'type' => $data['type'],
             'price' => $data['price'] ?? 0,
-            'amount' => $data['amount'] ?? 0,
+            'amount' => $archived ? 0 : ($data['amount'] ?? 0),
             'reserved' => (float) ($data['reserved'] ?? 0) + $localReserved,
             'carsrc_id' => isset($data['carsrc_id']) ? ($carsrcIds[(int) $data['carsrc_id']] ?? null) : null,
             'category_slug' => $categorySlug,
-            // Денормализованные колонки для быстрой фильтрации и поиска
             'partname_name' => $data['partname_name'] ?? null,
             'mfrnumber' => $data['mfrnumber'] ?? null,
             'manufacturer' => $data['manufacturer'] ?? null,

@@ -89,3 +89,32 @@ test('product details include pictures omitted by the product list', function ()
 
     expect($product['pictures_urls'])->toBe(['https://cdn.example.test/42.jpg']);
 });
+
+test('v2 incremental filters are forwarded to the products endpoint', function () {
+    Http::fake([
+        'https://bazon.test/external-api/v2/getProducts*' => Http::response([
+            'offset' => 0,
+            'limit' => 500,
+            'found' => 0,
+            'products' => [],
+        ]),
+    ]);
+
+    app(BazonService::class)->getProductsWithChars(0, 500, [
+        'min_updated_at' => '2026-12-07T09:55:00',
+        'max_updated_at' => '2026-12-07T12:00:00',
+        'order_by' => 'updated_at',
+        'only_archived' => true,
+    ]);
+
+    Http::assertSent(function ($request) {
+        parse_str(parse_url($request->url(), PHP_URL_QUERY), $query);
+
+        return $query['min_updated_at'] === '2026-12-07T09:55:00'
+            && $query['max_updated_at'] === '2026-12-07T12:00:00'
+            && $query['order_by'] === 'updated_at'
+            && $query['order'] === 'asc'
+            && $query['only_archived'] === 'true'
+            && $query['with'] === 'chars_full';
+    });
+});

@@ -5,7 +5,12 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Services\BazonService;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+
+afterEach(fn () => CarbonImmutable::setTestNow());
 
 function createSyncOrder(Product $product, string $status, int $quantity): Order
 {
@@ -119,4 +124,129 @@ test('sync adds active website reservations to external bazon reserve', function
     expect((float) $product->refresh()->reserved)->toBe(3.0)
         ->and((float) $product->amount)->toBe(9.0)
         ->and($product->pictures_urls)->toBe(['https://cdn.example.test/products/901.jpg']);
+});
+
+test('incremental sync uses an overlapping v2 window and advances cursor after success', function () {
+    CarbonImmutable::setTestNow('2026-12-07 12:00:00 UTC');
+    Cache::forever('bazon_products_synced_until', '2026-12-07T10:00:00');
+    $carsrc = Carsrc::create(['bazon_id' => 700, 'mark' => 'Toyota']);
+    $product = Product::create([
+        'bazon_id' => 901,
+        'name' => 'Старое название',
+        'type' => 'part',
+        'price' => 1000,
+        'amount' => 5,
+        'reserved' => 0,
+        'carsrc_id' => $carsrc->id,
+    ]);
+    $filters = [
+        'min_updated_at' => '2026-12-07T09:55:00',
+        'max_updated_at' => '2026-12-07T12:00:00',
+        'order_by' => 'updated_at',
+        'order' => 'asc',
+    ];
+
+    $bazon = Mockery::mock(BazonService::class);
+    $bazon->shouldReceive('getCarsrcs')->once()->with(0, 500, [
+        'min_created_at' => '2026-12-07T09:55:00',
+        'max_created_at' => '2026-12-07T12:00:00',
+    ])->andReturn(['found' => 0, 'carsrcs' => []]);
+    $bazon->shouldReceive('getProductsWithChars')->once()->with(0, 500, $filters)->andReturn([
+        'found' => 1,
+        'products_with_chars' => [[
+            'id' => 901,
+            'name' => 'Обновлённое название',
+            'type' => 'part',
+            'price' => 1200,
+            'amount' => 8,
+            'reserved' => 1,
+            'carsrc_id' => 700,
+        ]],
+    ]);
+    $bazon->shouldReceive('getProductsWithChars')->once()->with(0, 500, [
+        ...$filters,
+        'only_archived' => true,
+    ])->andReturn(['found' => 0, 'products_with_chars' => []]);
+    $this->instance(BazonService::class, $bazon);
+
+    $this->artisan('bazon:sync-products', ['--incremental' => true])->assertSuccessful();
+
+    expect($product->refresh()->name)->toBe('Обновлённое название')
+        ->and((float) $product->price)->toBe(1200.0)
+        ->and((float) $product->amount)->toBe(8.0)
+        ->and($product->carsrc_id)->toBe($carsrc->id)
+        ->and(Cache::get('bazon_products_synced_until'))->toBe('2026-12-07T12:00:00');
+});
+
+test('incremental sync hides products returned by the archived delta', function () {
+    CarbonImmutable::setTestNow('2026-12-07 12:00:00 UTC');
+    Cache::forever('bazon_products_synced_until', '2026-12-07T11:00:00');
+    $product = Product::create([
+        'bazon_id' => 901,
+        'name' => 'Архивная деталь',
+        'type' => 'part',
+        'price' => 1000,
+        'amount' => 5,
+        'reserved' => 0,
+    ]);
+    $filters = [
+        'min_updated_at' => '2026-12-07T10:55:00',
+        'max_updated_at' => '2026-12-07T12:00:00',
+        'order_by' => 'updated_at',
+        'order' => 'asc',
+    ];
+
+    $bazon = Mockery::mock(BazonService::class);
+    $bazon->shouldReceive('getCarsrcs')->once()->andReturn(['found' => 0, 'carsrcs' => []]);
+    $bazon->shouldReceive('getProductsWithChars')->once()->with(0, 500, $filters)
+        ->andReturn(['found' => 0, 'products_with_chars' => []]);
+    $bazon->shouldReceive('getProductsWithChars')->once()->with(0, 500, [
+        ...$filters,
+        'only_archived' => true,
+    ])->andReturn([
+        'found' => 1,
+        'products_with_chars' => [[
+            'id' => 901,
+            'name' => 'Архивная деталь',
+            'type' => 'part',
+            'price' => 1000,
+            'amount' => 5,
+            'reserved' => 0,
+        ]],
+    ]);
+    $this->instance(BazonService::class, $bazon);
+
+    $this->artisan('bazon:sync-products', ['--incremental' => true])->assertSuccessful();
+
+    expect((float) $product->refresh()->amount)->toBe(0.0)
+        ->and($product->available)->toBe(0.0);
+});
+
+test('incremental sync falls back to a full sync when cursor is missing', function () {
+    CarbonImmutable::setTestNow('2026-12-07 12:00:00 UTC');
+    Cache::forget('bazon_products_synced_until');
+    $bazon = Mockery::mock(BazonService::class);
+    $bazon->shouldReceive('getCarsrcs')->once()->with(0, 500)
+        ->andReturn(['found' => 0, 'carsrcs' => []]);
+    $bazon->shouldReceive('getProductsWithChars')->once()->with(0, 500)
+        ->andReturn(['found' => 0, 'products_with_chars' => []]);
+    $this->instance(BazonService::class, $bazon);
+
+    $this->artisan('bazon:sync-products', ['--incremental' => true])->assertSuccessful();
+
+    expect(Cache::get('bazon_products_synced_until'))->toBe('2026-12-07T12:00:00');
+});
+
+test('incremental sync does not advance cursor when the api fails', function () {
+    CarbonImmutable::setTestNow('2026-12-07 12:00:00 UTC');
+    Cache::forever('bazon_products_synced_until', '2026-12-07T10:00:00');
+    $bazon = Mockery::mock(BazonService::class);
+    $bazon->shouldReceive('getCarsrcs')->once()->andReturn(['found' => 0, 'carsrcs' => []]);
+    $bazon->shouldReceive('getProductsWithChars')->once()->andThrow(new RuntimeException('API unavailable'));
+    $this->instance(BazonService::class, $bazon);
+
+    expect(fn () => Artisan::call('bazon:sync-products', ['--incremental' => true]))
+        ->toThrow(RuntimeException::class, 'API unavailable');
+
+    expect(Cache::get('bazon_products_synced_until'))->toBe('2026-12-07T10:00:00');
 });
