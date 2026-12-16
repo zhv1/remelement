@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
  * Использование на сервере после переключения .env на MySQL:
  *   php artisan bazon:sqlite-to-mysql /путь/к/старой-базе/laravel --force
  *
- * Копирует таблицу products (13 тыс. товаров) чанками с upsert по id —
+ * Копирует категории, автомобили-доноры и товары чанками с upsert по id —
  * безопасно запускать повторно. Пользователи/заказы прототипа не переносятся:
  * их проще пересоздать, но при необходимости добавьте таблицу в TABLES.
  */
@@ -22,10 +22,10 @@ class SqliteToMysql extends Command
                             {path : Путь к файлу SQLite-базы}
                             {--force : Не спрашивать подтверждение}';
 
-    protected $description = 'Переносит данные из SQLite-файла в боевую БД (MySQL)';
+    protected $description = 'Переносит каталог из SQLite-файла в боевую БД (MySQL)';
 
     /** Таблицы для переноса. Порядок важен при внешних ключах. */
-    private const TABLES = ['products'];
+    private const TABLES = ['categories', 'carsrcs', 'products'];
 
     public function handle(): int
     {

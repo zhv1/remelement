@@ -102,6 +102,11 @@ APP_ENV=production
 APP_DEBUG=false
 APP_URL=https://site.ru
 
+APP_LOCALE=ru
+APP_FALLBACK_LOCALE=en
+
+LOG_LEVEL=error
+
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
 DB_PORT=3306
@@ -110,6 +115,7 @@ DB_USERNAME=remelement
 DB_PASSWORD=СИЛЬНЫЙ_ПАРОЛЬ
 
 SESSION_DRIVER=file
+SESSION_SECURE_COOKIE=true
 CACHE_STORE=file
 QUEUE_CONNECTION=database
 INERTIA_SSR_ENABLED=true
@@ -117,11 +123,17 @@ INERTIA_SSR_ENABLED=true
 MAIL_MAILER=smtp
 MAIL_HOST=smtp.yandex.ru   # или другой SMTP
 MAIL_PORT=465
+MAIL_SCHEME=smtps
 MAIL_USERNAME=...
 MAIL_PASSWORD=...
-MAIL_ENCRYPTION=ssl
 MAIL_FROM_ADDRESS=info@site.ru
 MAIL_FROM_NAME="Ремэлемент"
+
+ADMIN_EMAILS=admin@site.ru
+
+BAZON_LOGIN=ЛОГИН_ИЗ_ЛОКАЛЬНОГО_ENV
+BAZON_PASSWORD=ПАРОЛЬ_ИЗ_ЛОКАЛЬНОГО_ENV
+BAZON_ORDER_EXPORT_ENABLED=false
 ```
 
 ```bash
@@ -142,7 +154,10 @@ chmod -R 775 /var/www/remelement/storage /var/www/remelement/bootstrap/cache
 php artisan migrate --force
 ```
 
-Перенос товаров из SQLite (залить файл `laravel` на сервер, например в `/home/deploy/`):
+Проверить подключение и версию СУБД можно командами `php artisan migrate:status`
+и `mysql -u remelement -p -e "SELECT VERSION();" remelement`.
+
+Перенос каталога из SQLite (залить файл `laravel` на сервер, например в `/home/deploy/`):
 
 ```bash
 # с локальной машины
@@ -152,7 +167,21 @@ scp -P 22 laravel deploy@IP_СЕРВЕРА:/home/deploy/laravel-sqlite
 php artisan bazon:sqlite-to-mysql /home/deploy/laravel-sqlite --force
 ```
 
-Команда копирует таблицу `products` чанками с upsert — безопасна при повторе.
+Команда переносит `categories`, `carsrcs` и `products` чанками с upsert, сохраняя
+связи товаров с категориями и автомобилями-донорами. Запускать её нужно на чистой
+базе до первой синхронизации Bazon. Повторный перенос того же источника не создаёт
+дубликаты. Заказы и пользователи прототипа не переносятся. После запуска зарегистрировать
+администратора через `/register`: его email должен быть указан в `ADMIN_EMAILS`.
+Общий `DatabaseSeeder` на production не запускать — он создаёт тестового пользователя.
+
+После переноса заполнить недостающие категории, проверить количество записей и
+выполнить первую полную сверку вручную:
+
+```bash
+php artisan db:seed --class=CategorySeeder --force
+php artisan tinker --execute="dump(['categories' => \App\Models\Category::count(), 'carsrcs' => \App\Models\Carsrc::count(), 'products' => \App\Models\Product::count()]);"
+php artisan bazon:sync-products
+```
 
 При полной синхронизации Bazon задаёт базовый остаток, а сайт добавляет к внешнему
 резерву позиции активных заказов (`new`, `processing`, `ready`). Выполненный заказ
@@ -214,6 +243,7 @@ server {
     }
 
     location ~ \.php$ {
+        try_files $uri =404;
         fastcgi_pass unix:/run/php/php8.4-fpm.sock;
         fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
         include fastcgi_params;
@@ -278,7 +308,7 @@ sudo systemctl restart php8.4-fpm
 
 ## 11. Cron, queue worker и SSR-процесс
 
-Cron (планировщик Laravel — синхронизация товаров в 03:17 и др.):
+Cron (планировщик Laravel — дельта Bazon каждые 30 минут и полная сверка в 03:17):
 
 ```bash
 crontab -e
@@ -343,19 +373,27 @@ php artisan event:cache
 Создать `/home/deploy/deploy.sh`:
 
 ```bash
-#!/bin/bash
-set -e
+#!/usr/bin/env bash
+set -Eeuo pipefail
 cd /var/www/remelement
 
-git pull
+php artisan down --retry=60 || true
+trap 'php artisan up' EXIT
+
+git pull --ff-only
 composer install --no-dev --optimize-autoloader --no-interaction
+npm ci
+npm run build:ssr
 php artisan migrate --force
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
+php artisan event:cache
 sudo systemctl reload php8.4-fpm
-sudo supervisorctl restart remelement-worker:* remelement-ssr:*
+sudo supervisorctl restart remelement-worker:remelement-worker remelement-ssr:remelement-ssr
 
+php artisan up
+trap - EXIT
 echo "Деплой завершён: $(date)"
 ```
 
@@ -363,32 +401,54 @@ echo "Деплой завершён: $(date)"
 chmod +x /home/deploy/deploy.sh
 ```
 
-Перед запуском — локально `npm run build:ssr`, залить `public/build` и
-`bootstrap/ssr` из одной сборки (п.7). SSR-процесс перезапускается скриптом вместе
-с queue worker.
-(Дать `deploy` право на reload сервисов: `sudo visudo` →
-`deploy ALL=(ALL) NOPASSWD: /bin/systemctl reload php8.4-fpm, /usr/bin/supervisorctl *`)
+Скрипт собирает клиентский и SSR-пакеты из одной версии кода и на время обновления
+включает maintenance mode. При последующем переходе на CI/CD сборку можно будет
+выполнять в GitHub Actions и заменить `npm ci && npm run build:ssr` распаковкой
+готового артефакта.
+
+Дать `deploy` только необходимые права на перезапуск сервисов: `sudo visudo` →
+
+```sudoers
+deploy ALL=(ALL) NOPASSWD: /usr/bin/systemctl reload php8.4-fpm
+deploy ALL=(ALL) NOPASSWD: /usr/bin/supervisorctl restart remelement-worker:remelement-worker remelement-ssr:remelement-ssr
+```
 
 ## 14. Бэкапы
 
-Простой вариант — ежедневный mysqldump по крону:
-
-```bash
-crontab -e
-# добавить:
-17 4 * * * mysqldump -u remelement -p'СИЛЬНЫЙ_ПАРОЛЬ' remelement | gzip > /home/deploy/backups/remelement-$(date +\%F).sql.gz
-```
+Ежедневный `mysqldump` по крону. Пароль не вписываем в команду: создать
+`/home/deploy/.my.cnf`, ограничить доступ и указать учётные данные там:
 
 ```bash
 mkdir -p /home/deploy/backups
+nano /home/deploy/.my.cnf
+chmod 600 /home/deploy/.my.cnf
 ```
+
+```ini
+[client]
+user=remelement
+password=СИЛЬНЫЙ_ПАРОЛЬ
+```
+
+```bash
+crontab -e
+# добавить к существующей записи планировщика Laravel:
+17 4 * * * mysqldump --single-transaction --quick --routines --triggers --no-tablespaces remelement | gzip > /home/deploy/backups/remelement-$(date +\%F).sql.gz
+```
+
+Хранить локальные копии стоит ограниченное время, а также периодически копировать
+их на другое устройство или в объектное хранилище. Восстановление проверять на
+отдельной тестовой базе, а не на рабочей.
 
 Плюс включить бэкап на уровне VDS-провайдера (обычно +10–20% к цене) — снимки диска.
 
 ## 15. Чеклист после деплоя
 
 - [ ] https://site.ru открывается, валидный сертификат
-- [ ] Каталог, карточка товара, поиск («свечи», «дворники») работают
+- [ ] Каталог, карточка товара, поиск («акб», «дворники») и парные товары работают
+- [ ] `php artisan migrate:status` — все миграции выполнены на MySQL
+- [ ] `composer audit --locked --no-dev` — нет известных уязвимостей production-зависимостей
+- [ ] Категории и автомобили-доноры перенесены, фильтры по ним работают
 - [ ] Оформление заказа проходит, письмо приходит менеджеру
 - [ ] Админка /admin работает
 - [ ] `php artisan schedule:list` — расписание на месте, cron запущен

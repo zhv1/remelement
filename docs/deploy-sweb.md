@@ -112,10 +112,18 @@ php artisan migrate --force
 php artisan bazon:sqlite-to-mysql ~/laravel-sqlite-backup --force
 ```
 
-Команда копирует таблицу `products` чанками с upsert — безопасна
-при повторном запуске. Заказы/пользователей прототипа не переносим
-(на проде они появятся заново); при необходимости добавить таблицы
-в константу TABLES команды `app/Console/Commands/SqliteToMysql.php`.
+Команда переносит `categories`, `carsrcs` и `products` чанками с upsert, сохраняя
+связи между ними. Запускать её нужно на чистой базе до первой синхронизации Bazon.
+Заказы/пользователей прототипа не переносим (на проде они появятся заново); при
+необходимости добавить таблицы в константу TABLES команды
+`app/Console/Commands/SqliteToMysql.php`.
+
+После переноса:
+
+```bash
+php artisan db:seed --class=CategorySeeder --force
+php artisan bazon:sync-products
+```
 
 При полной синхронизации Bazon задаёт базовый остаток, а сайт добавляет к внешнему
 резерву позиции активных заказов (`new`, `processing`, `ready`). Выполненный заказ
@@ -162,7 +170,7 @@ scp -P порт -r public/build логин@хост:~/site.ru/public/
 php ~/site.ru/artisan schedule:run >> /dev/null 2>&1
 ```
 
-Это запускает планировщик Laravel (синхронизация товаров в 03:17 и др.).
+Это запускает планировщик Laravel (дельта Bazon каждые 30 минут, полная сверка в 03:17).
 Путь к PHP CLI уточнить в панели/поддержке (может быть `php8.4` или
 полный путь вида `/usr/local/php84/bin/php`).
 
