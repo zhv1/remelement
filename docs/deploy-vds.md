@@ -145,7 +145,8 @@ php artisan storage:link --relative
 
 ```bash
 sudo chown -R deploy:www-data /var/www/remelement/storage /var/www/remelement/bootstrap/cache
-chmod -R 775 /var/www/remelement/storage /var/www/remelement/bootstrap/cache
+find /var/www/remelement/storage /var/www/remelement/bootstrap/cache -type d -exec chmod 775 {} \;
+find /var/www/remelement/storage /var/www/remelement/bootstrap/cache -type f -exec chmod 664 {} \;
 ```
 
 ## 6. Миграции и перенос товаров

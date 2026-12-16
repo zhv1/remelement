@@ -35,14 +35,22 @@ test('sqlite-to-mysql command copies catalog relations with upsert', function ()
 });
 
 test('sqlite-to-mysql refuses when source is the current database file', function () {
-    // В тестах основная БД — :memory:, имитируем файловое совпадение
+    // Имитируем файловое совпадение независимо от основной БД тестового запуска
     $path = tempnam(sys_get_temp_dir(), 'srcdb_');
     file_put_contents($path, 'x');
 
-    config(['database.connections.sqlite.database' => $path]);
+    $defaultConnection = config('database.default');
 
-    $this->artisan('bazon:sqlite-to-mysql', ['path' => $path, '--force' => true])
-        ->assertFailed();
+    config([
+        'database.default' => 'sqlite',
+        'database.connections.sqlite.database' => $path,
+    ]);
 
-    unlink($path);
+    try {
+        $this->artisan('bazon:sqlite-to-mysql', ['path' => $path, '--force' => true])
+            ->assertFailed();
+    } finally {
+        config(['database.default' => $defaultConnection]);
+        unlink($path);
+    }
 });
