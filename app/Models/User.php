@@ -59,6 +59,14 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Сделки пользователя
+     */
+    public function deals()
+    {
+        return $this->hasMany(Deal::class);
+    }
+
+    /**
      * Доступ в админ-панель Filament.
      * Локально — всем авторизованным; в проде — только email из ADMIN_EMAILS.
      */

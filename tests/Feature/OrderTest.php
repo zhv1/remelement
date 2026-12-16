@@ -1,11 +1,13 @@
 <?php
 
+use App\Jobs\ExportBazonOrder;
 use App\Mail\NewOrderMail;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\OrderService;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 
 function makeProduct(array $attrs = []): Product
@@ -46,6 +48,7 @@ test('guest can place an order and total is calculated server-side', function ()
         ->and((float) $order->total)->toBe(3000.0)
         ->and($order->user_id)->toBeNull()
         ->and($order->items)->toHaveCount(1)
+        ->and($order->bazon_export_status)->toBe(Order::BAZON_EXPORT_DISABLED)
         ->and((float) $order->items->first()->subtotal)->toBe(3000.0);
 });
 
@@ -226,6 +229,23 @@ test('order confirmation mail is queued, not sent synchronously', function () {
 
     Mail::assertQueued(NewOrderMail::class);
     expect(Order::first()->email_sent)->toBeTrue();
+});
+
+test('enabled bazon export is queued after checkout without a synchronous api call', function () {
+    Queue::fake();
+    Mail::fake();
+    config()->set('services.bazon.orders.enabled', true);
+    $bazon = Mockery::mock(BazonService::class);
+    $bazon->shouldNotReceive('createSale');
+    $this->instance(BazonService::class, $bazon);
+    $product = makeProduct();
+
+    $this->postJson('/orders', orderPayload($product))->assertOk();
+
+    $order = Order::firstOrFail();
+    expect($order->bazon_export_status)->toBe(Order::BAZON_EXPORT_PENDING)
+        ->and((float) $product->refresh()->reserved)->toBe(1.0);
+    Queue::assertPushed(ExportBazonOrder::class, fn ($job) => $job->orderId === $order->id);
 });
 
 test('guest is redirected from order history to login', function () {

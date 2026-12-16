@@ -25,8 +25,11 @@
 - **Корзина** с лимитом количества по доступному остатку
 - **Заказы** с резервированием остатков (блокировка гонок через `lockForUpdate`),
   защита от IDOR и троттлинг
-- **Личный кабинет**: регистрация, история заказов
-- **Админка Filament** (`/admin`): управление заказами и их статусами
+- **Личный кабинет**: регистрация, история заказов и сделок
+- **Сделки** — резервы, оплаты и выдача запчастей: клиент видит свои сделки
+  в кабинете (`/my-deals`), сотрудники управляют ими в админке
+- **Админка Filament** (`/admin`): управление заказами и их статусами, сделки
+  с оплатами, позициями и историей
 - **Синхронизация с Bazon API** — по расписанию (ночью) или вручную
 - **SEO:** метатеги, Open Graph, JSON-LD, canonical URL и `/sitemap.xml`;
   серверный рендеринг Inertia (SSR) для исходного HTML
@@ -48,6 +51,10 @@
 к резерву позиции своих активных заказов. **Выполненный заказ необходимо провести
 в Bazon до следующей полной синхронизации**, иначе внешний остаток будет восстановлен
 без учёта этой продажи.
+
+Сделки используют тот же учёт остатков: резерв создаётся при входе в `reserved`,
+`paid` или `ready`, выдача списывает товар, отмена освобождает резерв. Подробнее —
+[`docs/deals-module.md`](docs/deals-module.md).
 
 ## Локальный запуск
 
@@ -121,11 +128,11 @@ php artisan make:filament-user
 ## Структура
 
 ```
-app/Http/Controllers/   CatalogController, OrderController, SitemapController
-app/Services/           поиск, похожие товары, остатки, заказы, Bazon
+app/Http/Controllers/   CatalogController, OrderController, DealController, SitemapController
+app/Services/           поиск, похожие товары, остатки, заказы, сделки, Bazon
 app/Console/Commands/   SyncBazonProducts (синхронизация Bazon)
-app/Filament/           админка заказов
-resources/js/pages/     страницы Inertia (Home, Catalog, Checkout, Contacts…)
+app/Filament/           админка заказов и сделок
+resources/js/pages/     страницы Inertia (Home, Catalog, Deals, Checkout, Contacts…)
 resources/js/components/ SiteHeader, SearchAutocomplete, ProductCard, Seo…
 tests/Feature/          Pest-тесты: заказы, каталог, поиск, админка, страницы
 tests/e2e/              Playwright: изолированное окружение и браузерные сценарии

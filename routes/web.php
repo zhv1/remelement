@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\DealController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\SitemapController;
 use App\Models\Product;
@@ -52,6 +53,11 @@ Route::get('dashboard', fn () => Inertia::render('Dashboard'))
 Route::get('/my-orders', [OrderController::class, 'history'])
     ->middleware('auth')
     ->name('orders.history');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/my-deals', [DealController::class, 'index'])->name('deals.index');
+    Route::get('/my-deals/{deal}', [DealController::class, 'show'])->name('deals.show');
+});
 
 require __DIR__.'/auth.php';
 require __DIR__.'/settings.php';

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class Product extends Model
 {
     protected $fillable = [
-        'bazon_id', 'name', 'type', 'price', 'amount', 'reserved',
+        'bazon_id', 'bazon_sync_run_id', 'name', 'type', 'price', 'amount', 'reserved',
         'characteristics', 'pictures_urls', 'carsrc_id', 'category_slug',
         'partname_name', 'mfrnumber', 'manufacturer',
         'left_right_rus', 'front_back_rus',

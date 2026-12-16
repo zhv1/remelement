@@ -32,7 +32,7 @@ class BazonOrderExporter
             'storage_id' => $storageId,
             'source' => config('services.bazon.orders.source'),
             'source_id' => $order->number,
-            'reserve' => false,
+            'reserve' => true,
             'comment' => $order->customer_comment
                 ? mb_substr($order->customer_comment, 0, 1000)
                 : null,

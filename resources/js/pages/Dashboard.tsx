@@ -27,6 +27,12 @@ export default function Dashboard() {
                 </div>
 
                 <div className="grid auto-rows-min gap-4 md:grid-cols-3">
+                    <Link href="/my-deals" className="card bg-base-100 shadow hover:shadow-md transition-shadow">
+                        <div className="card-body">
+                            <h2 className="card-title text-lg">Мои сделки</h2>
+                            <p className="text-base-content/60 text-sm">Резервы, оплаты и выдача запчастей</p>
+                        </div>
+                    </Link>
                     <Link href="/my-orders" className="card bg-base-100 shadow hover:shadow-md transition-shadow">
                         <div className="card-body">
                             <h2 className="card-title text-lg">Мои заказы</h2>

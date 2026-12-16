@@ -16,6 +16,16 @@ class Order extends Model
 
     public const STATUS_CANCELLED = 'cancelled';
 
+    public const BAZON_EXPORT_DISABLED = 'disabled';
+
+    public const BAZON_EXPORT_PENDING = 'pending';
+
+    public const BAZON_EXPORT_PROCESSING = 'processing';
+
+    public const BAZON_EXPORT_RESERVED = 'reserved';
+
+    public const BAZON_EXPORT_NEEDS_REVIEW = 'needs_review';
+
     public const STATUSES = [
         self::STATUS_NEW,
         self::STATUS_PROCESSING,
@@ -41,12 +51,17 @@ class Order extends Model
         'customer_comment', 'delivery_type', 'delivery_address',
         'delivery_company', 'delivery_city', 'delivery_point', 'delivery_cost',
         'total', 'status', 'email_sent',
+        'bazon_document_id', 'bazon_export_status', 'bazon_export_attempts',
+        'bazon_export_error', 'bazon_exported_at',
     ];
 
     protected $casts = [
         'total' => 'decimal:2',
         'delivery_cost' => 'decimal:2',
         'email_sent' => 'boolean',
+        'bazon_document_id' => 'integer',
+        'bazon_export_attempts' => 'integer',
+        'bazon_exported_at' => 'datetime',
     ];
 
     public function user()

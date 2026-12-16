@@ -52,7 +52,7 @@ test('order export builds a v2 sale with stable source id and storage', function
         return $payload['source'] === 'bazon-prototype'
             && $payload['source_id'] === 'ORD-00042'
             && $payload['storage_id'] === 5
-            && $payload['reserve'] === false
+            && $payload['reserve'] === true
             && $payload['source_data']['customer_phone'] === '+7 (999) 000-00-00'
             && $payload['items'] === [[
                 'product_id' => 42,

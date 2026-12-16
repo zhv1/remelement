@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\ExportBazonOrder;
 use App\Mail\NewOrderMail;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -88,6 +89,9 @@ class OrderController extends Controller
                     'delivery_cost' => $deliveryCost,
                     'delivery_address' => $validated['delivery_address'] ?? null,
                     'status' => Order::STATUS_NEW,
+                    'bazon_export_status' => config('services.bazon.orders.enabled')
+                        ? Order::BAZON_EXPORT_PENDING
+                        : Order::BAZON_EXPORT_DISABLED,
                     'total' => 0,
                 ]);
 
@@ -126,6 +130,18 @@ class OrderController extends Controller
                 'success' => false,
                 'error' => 'Не удалось создать заказ.',
             ], 500);
+        }
+
+        if ($order->bazon_export_status === Order::BAZON_EXPORT_PENDING) {
+            try {
+                ExportBazonOrder::dispatch($order->id);
+            } catch (\Throwable $e) {
+                $order->update([
+                    'bazon_export_status' => Order::BAZON_EXPORT_NEEDS_REVIEW,
+                    'bazon_export_error' => mb_substr($e->getMessage(), 0, 10000),
+                ]);
+                \Log::error('Не удалось поставить экспорт заказа в очередь: '.$e->getMessage());
+            }
         }
 
         try {

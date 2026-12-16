@@ -26,6 +26,8 @@ interface NavItem {
 
 const NAV: NavItem[] = [
     { label: 'Dashboard', href: '/dashboard' },
+    { label: 'Мои сделки', href: '/my-deals' },
+    { label: 'Мои заказы', href: '/my-orders' },
     { label: 'Settings', href: '/settings/profile' },
 ];
 
