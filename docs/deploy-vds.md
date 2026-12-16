@@ -292,9 +292,13 @@ memory_limit=256M
 > `validate_timestamps=0` — OPcache не проверяет изменения файлов;
 > при деплое обязательно `sudo systemctl reload php8.4-fpm` (есть в скрипте ниже).
 
-Пул PHP-FPM (`/etc/php/8.4/fpm/pool.d/www.conf`) для 4 ГБ RAM:
+Пул PHP-FPM (`/etc/php/8.4/fpm/pool.d/www.conf`) для 4 ГБ RAM. Владельцем
+процессов задаём `deploy`, чтобы CLI и FPM могли использовать общий файловый кеш:
 
 ```ini
+user = deploy
+group = www-data
+
 pm = dynamic
 pm.max_children = 20
 pm.start_servers = 4
@@ -411,7 +415,7 @@ chmod +x /home/deploy/deploy.sh
 
 ```sudoers
 deploy ALL=(ALL) NOPASSWD: /usr/bin/systemctl reload php8.4-fpm
-deploy ALL=(ALL) NOPASSWD: /usr/bin/supervisorctl restart remelement-worker:remelement-worker remelement-ssr:remelement-ssr
+deploy ALL=(ALL) NOPASSWD: /usr/bin/supervisorctl restart remelement-worker\:remelement-worker remelement-ssr\:remelement-ssr
 ```
 
 ## 14. Бэкапы

@@ -12,7 +12,7 @@
 - **Frontend:** Inertia.js, React 19, TypeScript, Tailwind CSS 4, Vite
 - **Админка:** Filament 5
 - **Тесты:** Pest 4 и Playwright (Chromium)
-- **База данных:** SQLite (разработка) → MySQL (планируется)
+- **База данных:** SQLite (разработка) и MySQL 8 (production)
 - **CI:** GitHub Actions (Pest, типы, линт, SSR-сборка, браузерные тесты)
 
 ## Возможности
@@ -27,7 +27,7 @@
   защита от IDOR и троттлинг
 - **Личный кабинет**: регистрация, история заказов
 - **Админка Filament** (`/admin`): управление заказами и их статусами
-- **Синхронизация с Bazon API** — по расписанию (ночью) или вручную
+- **Синхронизация с Bazon API v2** — инкрементальная каждые 30 минут, полная сверка ночью или вручную
 - **SEO:** метатеги, Open Graph, JSON-LD, canonical URL и `/sitemap.xml`;
   серверный рендеринг Inertia (SSR) для исходного HTML
 - Страницы: главная, каталог, карточка товара, о компании, доставка, контакты
@@ -80,8 +80,12 @@ php artisan inertia:start-ssr
 php artisan bazon:sync-products
 ```
 
-Автоматическая ночная синхронизация настроена в `routes/console.php` —
-на сервере достаточно cron-записи `* * * * * php artisan schedule:run`.
+Инкрементальная синхронизация каждые 30 минут и полная сверка в 03:17 настроены
+в `routes/console.php` — на сервере достаточно cron-записи `* * * * * php artisan schedule:run`.
+Ручной запуск дельта-синхронизации: `php artisan bazon:sync-products --incremental`.
+
+Production-развёртывание на Ubuntu 24.04, MySQL 8 и Nginx описано в
+[`docs/deploy-vds.md`](docs/deploy-vds.md).
 
 ## Тесты и проверки
 
@@ -133,7 +137,7 @@ tests/e2e/              Playwright: изолированное окружени�
 
 ## Роадмап
 
-- [ ] Переход на MySQL
-- [ ] Деплой на продакшен-сервер
+- [x] Переход на MySQL
+- [x] Деплой на production-сервер
 - [ ] Email-уведомления о смене статуса заказа
 - [ ] Оплата онлайн
