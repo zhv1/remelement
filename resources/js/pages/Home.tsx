@@ -80,10 +80,10 @@ export default function Home({
                   Смотреть каталог
                 </Link>
                 <a
-                  href="tel:+79513860392"
+                  href="tel:+79231297060"
                   className="border-2 border-white/40 hover:border-accent hover:text-accent text-white font-semibold uppercase tracking-wide px-8 py-4 rounded-lg transition-colors"
                 >
-                  +7 951 386-03-92
+                  +7 923 129-70-60
                 </a>
               </div>
             </div>

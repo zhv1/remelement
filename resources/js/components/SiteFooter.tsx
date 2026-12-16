@@ -5,8 +5,8 @@ export default function SiteFooter() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           <div>
             <h3 className="font-display text-xl font-bold mb-4">Компания</h3>
-            <p className="text-gray-400">ООО «Ремэлемент»</p>
-            <p className="text-gray-400">ИНН: 5473025681</p>
+            <p className="text-gray-400">ИП Кибалко В.В.</p>
+            <p className="text-gray-400">ИНН: 540862890915</p>
           </div>
           <div>
             <h3 className="font-display text-xl font-bold mb-4">Режим работы</h3>
@@ -15,8 +15,8 @@ export default function SiteFooter() {
           <div>
             <h3 className="font-display text-xl font-bold mb-4">Контакты</h3>
             <p className="text-gray-400">г. Новосибирск, ул. Софийская, 12/2</p>
-            <a href="tel:+79513860392" className="text-accent hover:text-white transition-colors">
-              +7 951 386-03-92
+            <a href="tel:+79231297060" className="text-accent hover:text-white transition-colors">
+              +7 923 129-70-60
             </a>
           </div>
         </div>

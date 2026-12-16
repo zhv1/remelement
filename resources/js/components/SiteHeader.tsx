@@ -30,8 +30,8 @@ export default function SiteHeader({ withSearch = true }: { withSearch?: boolean
           </nav>
 
           <div className="flex items-center gap-3 sm:gap-4">
-            <a href="tel:+79513860392" className="hidden md:block text-accent font-semibold hover:text-white transition-colors">
-              +7 951 386-03-92
+            <a href="tel:+79231297060" className="hidden md:block text-accent font-semibold hover:text-white transition-colors">
+              +7 923 129-70-60
             </a>
             <CartDrawer />
 
@@ -76,10 +76,10 @@ export default function SiteHeader({ withSearch = true }: { withSearch?: boolean
               </Link>
             ))}
             <a
-              href="tel:+79513860392"
+              href="tel:+79231297060"
               className="block px-3 py-3 rounded-lg font-semibold text-accent"
             >
-              📞 +7 951 386-03-92
+              📞 +7 923 129-70-60
             </a>
           </div>
         </nav>

@@ -179,10 +179,10 @@ export default function About() {
             Изготовим по вашим размерам или образцу. Сроки и цена обсуждаются индивидуально.
           </p>
           <a
-            href="tel:+79513860392"
+            href="tel:+79231297060"
             className="inline-block bg-white text-brand-dark font-semibold uppercase tracking-wide px-10 py-4 rounded-lg hover:bg-gray-100 transition-colors"
           >
-            Позвонить: +7 951 386-03-92
+            Позвонить: +7 923 129-70-60
           </a>
         </div>
       </section>

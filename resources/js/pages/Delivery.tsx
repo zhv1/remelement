@@ -140,8 +140,8 @@ export default function Delivery() {
           </div>
           <p className="text-center text-gray-400 text-sm mt-10">
             Остались вопросы по доставке? Звоните:{' '}
-            <a href="tel:+79513860392" className="text-accent hover:underline font-semibold">
-              +7 951 386-03-92
+            <a href="tel:+79231297060" className="text-accent hover:underline font-semibold">
+              +7 923 129-70-60
             </a>
           </p>
         </div>

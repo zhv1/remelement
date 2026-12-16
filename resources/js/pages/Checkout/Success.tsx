@@ -115,7 +115,7 @@ export default function CheckoutSuccess({ order }: { order: Order | null }) {
           </ol>
           <p className="text-sm text-gray-500 mt-5 text-center">
             Вопросы по заказу? Звоните:{' '}
-            <a href="tel:+79513860392" className="text-accent font-semibold hover:underline">+7 951 386-03-92</a>
+            <a href="tel:+79231297060" className="text-accent font-semibold hover:underline">+7 923 129-70-60</a>
           </p>
         </div>
       </div>
