@@ -23,16 +23,11 @@ nova.json
 /storage/*.key
 /storage/pail
 
-# --- Локальные базы SQLite ---
-/database/*.sqlite
-/database/*.sqlite-*
-
 # --- Логи, кеш и результаты тестов ---
 *.log
 .phpunit.result.cache
 /playwright-report
 /test-results
-/database/e2e.sqlite*
 # Служебные папки storage/bootstrap-cache игнорируются своими .gitignore-заглушками
 
 # --- Системные и IDE ---
@@ -53,7 +48,3 @@ npm-debug.log
 yarn-error.log
 /laravel
 /.ai
-
-# SQLite WAL sidecar files
-laravel-shm
-laravel-wal

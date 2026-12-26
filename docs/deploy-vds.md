@@ -149,7 +149,7 @@ find /var/www/remelement/storage /var/www/remelement/bootstrap/cache -type d -ex
 find /var/www/remelement/storage /var/www/remelement/bootstrap/cache -type f -exec chmod 664 {} \;
 ```
 
-## 6. Миграции и перенос товаров
+## 6. Миграции и первая синхронизация
 
 ```bash
 php artisan migrate --force
@@ -158,31 +158,18 @@ php artisan migrate --force
 Проверить подключение и версию СУБД можно командами `php artisan migrate:status`
 и `mysql -u remelement -p -e "SELECT VERSION();" remelement`.
 
-Перенос каталога из SQLite (залить файл `laravel` на сервер, например в `/home/deploy/`):
-
-```bash
-# с локальной машины
-scp -P 22 laravel deploy@IP_СЕРВЕРА:/home/deploy/laravel-sqlite
-
-# на сервере
-php artisan bazon:sqlite-to-mysql /home/deploy/laravel-sqlite --force
-```
-
-Команда переносит `categories`, `carsrcs` и `products` чанками с upsert, сохраняя
-связи товаров с категориями и автомобилями-донорами. Запускать её нужно на чистой
-базе до первой синхронизации Bazon. Повторный перенос того же источника не создаёт
-дубликаты. Заказы и пользователи прототипа не переносятся. После запуска зарегистрировать
-администратора через `/register`: его email должен быть указан в `ADMIN_EMAILS`.
-Общий `DatabaseSeeder` на production не запускать — он создаёт тестового пользователя.
-
-После переноса заполнить недостающие категории, проверить количество записей и
-выполнить первую полную сверку вручную:
+Заполнить недостающие категории, проверить количество записей и выполнить первую
+полную сверку вручную:
 
 ```bash
 php artisan db:seed --class=CategorySeeder --force
 php artisan tinker --execute="dump(['categories' => \App\Models\Category::count(), 'carsrcs' => \App\Models\Carsrc::count(), 'products' => \App\Models\Product::count()]);"
 php artisan bazon:sync-products
 ```
+
+Зарегистрировать администратора через `/register`: его email должен быть указан
+в `ADMIN_EMAILS`. Общий `DatabaseSeeder` на production не запускать — он создаёт
+тестового пользователя.
 
 При полной синхронизации Bazon задаёт базовый остаток, а сайт добавляет к внешнему
 резерву позиции активных заказов (`new`, `processing`, `ready`). Выполненный заказ

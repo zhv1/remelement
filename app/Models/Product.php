@@ -40,8 +40,7 @@ class Product extends Model
     }
 
     /**
-     * Нижний регистр всех поисковых полей (ё→е) — обходит ограничение SQLite LIKE
-     * (case-insensitive только для латиницы) и упрощает запрос до одной колонки.
+     * Единый нормализованный индекс для полнотекстового поиска MySQL.
      */
     public static function buildSearchIndex(?string ...$fields): string
     {

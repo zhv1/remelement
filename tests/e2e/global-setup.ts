@@ -1,19 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { rmSync, writeFileSync } from 'node:fs';
-import { databasePath, e2eEnvironment, phpBinary } from './environment';
+import { e2eEnvironment, phpBinary } from './environment';
 
 export default function globalSetup() {
-  for (const suffix of ['', '-wal', '-shm']) {
-    rmSync(`${databasePath}${suffix}`, { force: true });
-  }
-  writeFileSync(databasePath, '');
-
   const options = {
     cwd: process.cwd(),
     env: e2eEnvironment,
     stdio: 'inherit' as const,
   };
 
+  execFileSync(phpBinary, ['artisan', 'db:wipe', '--force', '--no-interaction'], options);
   execFileSync(phpBinary, ['artisan', 'migrate', '--force', '--no-interaction'], options);
   execFileSync(phpBinary, [
     'artisan',

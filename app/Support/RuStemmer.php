@@ -46,8 +46,9 @@ class RuStemmer
 
     /**
      * Группы синонимов (основы слов, уже после нормализации ё→е).
-     * Если токен запроса входит в группу, поиск идёт по всем её членам:
-     * «дворники» находит «Щётка стеклоочистителя», «тосол» — «Антифриз».
+     * Если токен запроса входит в группу или является префиксом её члена
+     * от четырёх символов, поиск идёт по всем членам группы:
+     * «двор» и «дворники» находят «Щётка стеклоочистителя».
      * Группы симметричны: работает и в обратную сторону.
      */
     private const SYNONYM_GROUPS = [
@@ -80,7 +81,18 @@ class RuStemmer
         $variants = [$token, $stem];
 
         foreach (self::SYNONYM_GROUPS as $group) {
-            if (in_array($stem, $group, true) || in_array($token, $group, true)) {
+            $matches = in_array($stem, $group, true) || in_array($token, $group, true);
+
+            if (! $matches && mb_strlen($stem) >= 4 && preg_match('/^[а-я]+$/u', $stem)) {
+                foreach ($group as $member) {
+                    if (str_starts_with($member, $stem)) {
+                        $matches = true;
+                        break;
+                    }
+                }
+            }
+
+            if ($matches) {
                 foreach ($group as $member) {
                     $variants[] = $member;
                 }

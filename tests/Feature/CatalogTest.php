@@ -1,6 +1,17 @@
 <?php
 
 use App\Models\Product;
+use Illuminate\Support\Facades\DB;
+
+beforeEach(function () {
+    // InnoDB FULLTEXT не видит записи внутри открытой тестовой транзакции.
+    DB::connection()->commit();
+});
+
+afterEach(function () {
+    DB::table('products')->delete();
+    DB::connection()->beginTransaction();
+});
 
 function makeCatalogProduct(array $attrs = []): Product
 {
@@ -396,8 +407,10 @@ test('catalog search expands established auto part associations', function (stri
         );
 })->with([
     'singular wiper query' => ['дворник', 'Щётка стеклоочистителя'],
+    'partial wiper query' => ['двор', 'Щётка стеклоочистителя'],
     'full wiper term' => ['стеклоочиститель', 'Дворник задний'],
     'battery abbreviation' => ['акб', 'Аккумулятор 60 Ач'],
+    'partial battery query' => ['аккум', 'АКБ 60 Ач'],
     'battery full term' => ['аккумулятор', 'АКБ 60 Ач'],
     'tire colloquial term' => ['покрышка', 'Шина R16'],
     'rubber colloquial term' => ['резина', 'Покрышка R16'],

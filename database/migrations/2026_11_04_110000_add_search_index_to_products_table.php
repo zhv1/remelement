@@ -14,8 +14,7 @@ return new class extends Migration
             $table->text('search_index')->nullable()->after('manufacturer');
         });
 
-        // Бэкфилл: SQLite LIKE не складывает регистр кириллицы,
-        // поэтому храним заранее приведённый к нижнему регистру индекс.
+        // Нормализованный индекс объединяет поля и сглаживает различия ё/е.
         Product::withoutEvents(function () {
             Product::query()
                 ->select('id', 'name', 'partname_name', 'mfrnumber', 'manufacturer')

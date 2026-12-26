@@ -8,8 +8,24 @@ on:
 
 jobs:
   backend-tests:
-    name: PHP tests (Pest)
+    name: PHP tests (Pest, MySQL 8)
     runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: remelement_test
+          MYSQL_USER: remelement
+          MYSQL_PASSWORD: secret
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
 
     steps:
       - name: Checkout
@@ -19,7 +35,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, sqlite3, curl, dom, fileinfo, gd, zip
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql, curl, dom, fileinfo, gd, zip
           coverage: none
 
       - name: Validate composer.json
@@ -41,8 +57,15 @@ jobs:
           php artisan key:generate
           php artisan storage:link --relative || true
 
-      - name: Run tests
+      - name: Run tests on MySQL
         run: php artisan test --colors=always
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: remelement_test
+          DB_USERNAME: remelement
+          DB_PASSWORD: secret
 
   frontend-checks:
     name: Frontend (tsc + build)
@@ -88,8 +111,8 @@ jobs:
       - name: Build frontend and SSR bundle
         run: npm run build:ssr
 
-  mysql-tests:
-    name: PHP tests (MySQL 8)
+  browser-tests:
+    name: Browser tests (Playwright, MySQL 8)
     runs-on: ubuntu-latest
 
     services:
@@ -116,41 +139,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql, pdo_sqlite, sqlite3, curl, dom, fileinfo, gd, zip
-          coverage: none
-
-      - name: Install Composer dependencies
-        run: composer install --no-interaction --prefer-dist --optimize-autoloader
-
-      - name: Prepare environment
-        run: |
-          cp .env.example .env
-          php artisan key:generate
-          php artisan storage:link --relative || true
-
-      - name: Run tests on MySQL
-        run: php artisan test --colors=always
-        env:
-          DB_CONNECTION: mysql
-          DB_HOST: 127.0.0.1
-          DB_PORT: 3306
-          DB_DATABASE: remelement_test
-          DB_USERNAME: remelement
-          DB_PASSWORD: secret
-
-  browser-tests:
-    name: Browser tests (Playwright)
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, sqlite3, curl, dom, fileinfo, gd, zip
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql, curl, dom, fileinfo, gd, zip
           coverage: none
 
       - name: Setup Node.js
@@ -179,3 +168,10 @@ jobs:
 
       - name: Run browser tests
         run: npm run test:e2e
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: remelement_test
+          DB_USERNAME: remelement
+          DB_PASSWORD: secret

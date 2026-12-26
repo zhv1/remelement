@@ -99,28 +99,10 @@ MAIL_HOST=...   # SMTP SpaceWeb (почта на домене) или внешн
 загрузки страницы, а `/sitemap.xml` формируется сервером. Если исходный HTML с
 SEO-разметкой обязателен, используйте VDS по `docs/deploy-vds.md`.
 
-## 6. Миграции и перенос данных
+## 6. Миграции и первая синхронизация
 
 ```bash
 php artisan migrate --force
-```
-
-Перенос товаров из текущей SQLite-базы (файл `laravel` в корне проекта —
-залить его на сервер, например в домашнюю папку аккаунта, НЕ в public):
-
-```bash
-php artisan bazon:sqlite-to-mysql ~/laravel-sqlite-backup --force
-```
-
-Команда переносит `categories`, `carsrcs` и `products` чанками с upsert, сохраняя
-связи между ними. Запускать её нужно на чистой базе до первой синхронизации Bazon.
-Заказы/пользователей прототипа не переносим (на проде они появятся заново); при
-необходимости добавить таблицы в константу TABLES команды
-`app/Console/Commands/SqliteToMysql.php`.
-
-После переноса:
-
-```bash
 php artisan db:seed --class=CategorySeeder --force
 php artisan bazon:sync-products
 ```
@@ -203,7 +185,7 @@ php ~/site.ru/artisan queue:work database --stop-when-empty --max-time=50 >> /de
 - [ ] Админка /admin доступна
 - [ ] Cron запущен (`php artisan schedule:list` — проверить расписание)
 - [ ] APP_DEBUG=false, в логах нет ошибок (`storage/logs/laravel.log`)
-- [ ] Бэкап SQLite-файла сохранён локально
+- [ ] Настроен резервный дамп MySQL
 
 ## Обновление сайта (регулярный деплой)
 

@@ -1,8 +1,10 @@
-import { rmSync } from 'node:fs';
-import { databasePath } from './environment';
+import { execFileSync } from 'node:child_process';
+import { e2eEnvironment, phpBinary } from './environment';
 
 export default function globalTeardown() {
-  for (const suffix of ['', '-wal', '-shm']) {
-    rmSync(`${databasePath}${suffix}`, { force: true });
-  }
+  execFileSync(phpBinary, ['artisan', 'db:wipe', '--force', '--no-interaction'], {
+    cwd: process.cwd(),
+    env: e2eEnvironment,
+    stdio: 'inherit',
+  });
 }

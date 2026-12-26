@@ -8,20 +8,35 @@ use Illuminate\Database\Eloquent\Builder;
 class CatalogSearchService
 {
     /**
-     * Токенизированный case-insensitive поиск по search_index.
-     * Кириллические токены дополнительно ищутся по основе слова (без окончания):
-     * «свечи» → «свеч» находит и «Свеча», и «свечи». Артикулы не стеммятся.
-     * Токены из групп синонимов расширяются: «дворники» находит «Щётка».
+     * Слова от четырёх символов ищет FULLTEXT-индекс MySQL. Короткие токены
+     * и артикулы со спецсимволами используют LIKE, поэтому «АКБ» не зависит
+     * от настройки innodb_ft_min_token_size. Условия токенов соединяются через AND,
+     * варианты словоформ и синонимов внутри токена — через OR.
      */
     public function apply(Builder $query, string $search): void
     {
         $tokens = preg_split('/\s+/u', RuStemmer::normalize(trim($search))) ?: [];
 
         foreach ($tokens as $token) {
-            $variants = RuStemmer::expand($token);
+            $fullTextVariants = [];
+            $likeVariants = [];
 
-            $query->where(function ($q) use ($variants) {
-                foreach ($variants as $variant) {
+            foreach (RuStemmer::expand($token) as $variant) {
+                if (mb_strlen($variant) >= 4 && preg_match('/^[\p{L}\p{N}]+$/u', $variant)) {
+                    $fullTextVariants[] = $variant.'*';
+                } else {
+                    $likeVariants[] = $variant;
+                }
+            }
+
+            $query->where(function ($q) use ($fullTextVariants, $likeVariants) {
+                if ($fullTextVariants !== []) {
+                    $q->orWhereRaw('MATCH (search_index) AGAINST (? IN BOOLEAN MODE)', [
+                        implode(' ', array_unique($fullTextVariants)),
+                    ]);
+                }
+
+                foreach (array_unique($likeVariants) as $variant) {
                     $escaped = addcslashes($variant, '%_!');
                     $q->orWhereRaw("search_index LIKE ? ESCAPE '!'", ["%{$escaped}%"]);
                 }
