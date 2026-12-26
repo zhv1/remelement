@@ -73,13 +73,7 @@ class BazonAuthService
             return null;
         }
 
-        // Кешируем AT на 14 минут (TTL из API = 900 сек, берем с запасом)
-        Cache::put('bazon_access_token', $data['AT'], 840);
-
-        // Кешируем RT на 30 дней
-        if (! empty($data['RT'])) {
-            Cache::put('bazon_refresh_token', $data['RT'], now()->addDays(30));
-        }
+        $this->storeTokens($data);
 
         Log::info('Bazon: logged in successfully');
 
@@ -117,15 +111,22 @@ class BazonAuthService
             return null;
         }
 
-        Cache::put('bazon_access_token', $data['AT'], 840);
-
-        if (! empty($data['RT'])) {
-            Cache::put('bazon_refresh_token', $data['RT'], now()->addDays(30));
-        }
+        $this->storeTokens($data);
 
         Log::info('Bazon: token refreshed');
 
         return $data['AT'];
+    }
+
+    protected function storeTokens(array $data): void
+    {
+        $ttl = max(1, ((int) ($data['access_token_ttl'] ?? 900)) - 60);
+
+        Cache::put('bazon_access_token', $data['AT'], now()->addSeconds($ttl));
+
+        if (! empty($data['RT'])) {
+            Cache::put('bazon_refresh_token', $data['RT'], now()->addDays(30));
+        }
     }
 
     /**
@@ -151,7 +152,7 @@ class BazonAuthService
 
         $response = Http::withHeaders([
             'Authorization' => "Bearer {$refreshToken}",
-        ])->post("{$this->authBaseUrl}/revoke/user", [
+        ])->post("{$this->authBaseUrl}/revoke/user/logout", [
             'RT' => $refreshToken,
         ]);
 

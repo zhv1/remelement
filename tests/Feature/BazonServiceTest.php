@@ -90,6 +90,23 @@ test('product details include pictures omitted by the product list', function ()
     expect($product['pictures_urls'])->toBe(['https://cdn.example.test/42.jpg']);
 });
 
+test('sale create validation errors are exposed and post is not retried', function () {
+    Http::fake([
+        'https://bazon.test/external-api/v2/saleCreate' => Http::response([
+            'error' => [
+                'code' => 'VALIDATION_FAILED',
+                'message' => 'Проверьте параметры сделки',
+                'details' => ['storage_id' => ['Некорректный склад']],
+            ],
+        ], 422),
+    ]);
+
+    expect(fn () => app(BazonService::class)->createSale(['storage_id' => 5]))
+        ->toThrow(RuntimeException::class, 'Некорректный склад');
+
+    Http::assertSentCount(1);
+});
+
 test('v2 incremental filters are forwarded to the products endpoint', function () {
     Http::fake([
         'https://bazon.test/external-api/v2/getProducts*' => Http::response([

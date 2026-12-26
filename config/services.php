@@ -42,7 +42,7 @@ return [
         'orders' => [
             'enabled' => env('BAZON_ORDER_EXPORT_ENABLED', false),
             'storage_id' => env('BAZON_ORDER_STORAGE_ID'),
-            'source' => env('BAZON_ORDER_SOURCE', 'bazon-prototype'),
+            'sale_source_id' => env('BAZON_ORDER_SALE_SOURCE_ID'),
         ],
     ],
 ];

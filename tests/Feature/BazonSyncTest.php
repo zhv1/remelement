@@ -87,7 +87,7 @@ test('sync maps external donor ids to local carsrc ids', function () {
         ->and($product->pictures_urls)->toBe(['https://cdn.example.test/products/900.jpg']);
 });
 
-test('sync adds active website reservations to external bazon reserve', function () {
+test('sync adds active and unfinished completed website reservations to external bazon reserve', function () {
     $product = Product::create([
         'bazon_id' => 901,
         'name' => 'Тестовая деталь',
@@ -100,6 +100,15 @@ test('sync adds active website reservations to external bazon reserve', function
     createSyncOrder($product, Order::STATUS_READY, 2);
     createSyncOrder($product, Order::STATUS_CANCELLED, 3);
     createSyncOrder($product, Order::STATUS_COMPLETED, 1);
+    createSyncOrder($product, Order::STATUS_COMPLETED, 4)->update([
+        'bazon_export_status' => Order::BAZON_EXPORT_PENDING,
+    ]);
+    createSyncOrder($product, Order::STATUS_COMPLETED, 1)->update([
+        'bazon_export_status' => Order::BAZON_EXPORT_FAILED,
+    ]);
+    createSyncOrder($product, Order::STATUS_COMPLETED, 5)->update([
+        'bazon_export_status' => Order::BAZON_EXPORT_EXPORTED,
+    ]);
 
     $bazon = Mockery::mock(BazonService::class);
     $bazon->shouldReceive('getCarsrcs')->once()->with(0, 500)->andReturn([
@@ -121,7 +130,7 @@ test('sync adds active website reservations to external bazon reserve', function
 
     $this->artisan('bazon:sync-products')->assertSuccessful();
 
-    expect((float) $product->refresh()->reserved)->toBe(3.0)
+    expect((float) $product->refresh()->reserved)->toBe(8.0)
         ->and((float) $product->amount)->toBe(9.0)
         ->and($product->pictures_urls)->toBe(['https://cdn.example.test/products/901.jpg']);
 });

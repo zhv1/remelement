@@ -61,7 +61,11 @@ class SyncBazonProducts extends Command
         $carsrcIds = $this->syncCarsrcs($bazon, $carsrcFilters, $carsrcIds);
         $productIds = Product::query()->pluck('id', 'bazon_id');
         $localReservations = OrderItem::query()
-            ->whereHas('order', fn ($query) => $query->whereIn('status', Order::ACTIVE_STATUSES))
+            ->whereHas('order', fn ($query) => $query
+                ->whereIn('status', Order::ACTIVE_STATUSES)
+                ->orWhere(fn ($query) => $query
+                    ->where('status', Order::STATUS_COMPLETED)
+                    ->whereIn('bazon_export_status', Order::BAZON_EXPORT_UNFINISHED_STATUSES)))
             ->selectRaw('product_id, SUM(quantity) as quantity')
             ->groupBy('product_id')
             ->pluck('quantity', 'product_id');

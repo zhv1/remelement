@@ -69,9 +69,9 @@ class BazonService
         return $this->get('getCarsrcs', $params);
     }
 
-    public function getSaleDocuments(int $offset = 0, int $limit = 500): array
+    public function getSaleDocuments(int $offset = 0, int $limit = 500, array $filters = []): array
     {
-        $params = ['order_by' => 'id', 'order' => 'desc', 'limit' => $limit];
+        $params = array_merge(['order_by' => 'id', 'order' => 'desc', 'limit' => $limit], $filters);
         if ($offset > 0) {
             $params['offset'] = $offset;
         }
@@ -82,6 +82,11 @@ class BazonService
     public function getStorages(): array
     {
         return $this->get('getStorages');
+    }
+
+    public function getSaleSources(): array
+    {
+        return $this->get('getSaleSources');
     }
 
     public function getContractors(int $offset = 0, int $limit = 500): array
@@ -146,13 +151,22 @@ class BazonService
 
             if ($response->failed()) {
                 $error = $response->json('error');
+                $errorCode = is_array($error) ? ($error['code'] ?? null) : $error;
+                $errorMessage = is_array($error) ? ($error['message'] ?? null) : null;
+                $errorDetails = is_array($error) ? ($error['details'] ?? null) : null;
                 Log::error('Bazon API error', [
                     'method' => $method,
                     'status' => $response->status(),
-                    'error' => is_array($error) ? ($error['code'] ?? null) : $error,
+                    'error' => $errorCode,
                 ]);
 
-                throw new RuntimeException("Ошибка API Bazon {$method}: {$response->status()}");
+                $description = array_filter([
+                    $errorMessage,
+                    $errorDetails ? json_encode($errorDetails, JSON_UNESCAPED_UNICODE) : null,
+                ]);
+                $suffix = $description ? ': '.implode('; ', $description) : '';
+
+                throw new RuntimeException("Ошибка API Bazon {$method}: {$response->status()}{$suffix}");
             }
 
             $data = $response->json();

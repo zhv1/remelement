@@ -30,6 +30,34 @@ class OrderForm
                         ->required(),
                 ]),
 
+            Section::make('Bazon')
+                ->visible(fn (?Order $record): bool => $record?->status === Order::STATUS_COMPLETED)
+                ->columns(2)
+                ->schema([
+                    TextInput::make('bazon_export_status')
+                        ->label('Статус передачи')
+                        ->formatStateUsing(fn (?string $state): string => Order::BAZON_EXPORT_STATUS_LABELS[$state] ?? $state ?? '')
+                        ->disabled()
+                        ->dehydrated(false),
+                    TextInput::make('bazon_sale_id')
+                        ->label('ID сделки')
+                        ->disabled()
+                        ->dehydrated(false),
+                    TextInput::make('bazon_exported_at')
+                        ->label('Передан')
+                        ->disabled()
+                        ->dehydrated(false),
+                    TextInput::make('bazon_export_attempts')
+                        ->label('Попыток')
+                        ->disabled()
+                        ->dehydrated(false),
+                    Textarea::make('bazon_export_error')
+                        ->label('Последняя ошибка')
+                        ->disabled()
+                        ->dehydrated(false)
+                        ->columnSpanFull(),
+                ]),
+
             Section::make('Клиент')
                 ->columns(2)
                 ->schema([
