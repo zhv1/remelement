@@ -12,7 +12,7 @@
 - **Frontend:** Inertia.js, React 19, TypeScript, Tailwind CSS 4, Vite
 - **Админка:** Filament 5
 - **Тесты:** Pest 4 и Playwright (Chromium)
-- **База данных:** SQLite (разработка) и MySQL 8 (production)
+- **База данных:** MySQL 8 (разработка и production), SQLite (изолированные тесты)
 - **CI:** GitHub Actions (Pest, типы, линт, SSR-сборка, браузерные тесты)
 
 ## Возможности
@@ -51,18 +51,28 @@
 
 ## Локальный запуск
 
-Требования: PHP 8.3+, Composer, Node.js 22+
+Требования: PHP 8.3+, Composer, Node.js 22+, MySQL 8
 
 ```bash
 composer install
 npm ci
 cp .env.example .env
 php artisan key:generate
-touch database/database.sqlite   # или файл из DB_DATABASE в .env
+mysql -u root -p -e "CREATE DATABASE remelement CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+# Указать DB_DATABASE=remelement, DB_USERNAME и DB_PASSWORD в .env
 php artisan migrate
 npm run build                    # клиентская прод-сборка
 # или: npm run dev               # dev-сервер с HMR
 ```
+
+Для переноса каталога из прежней SQLite-базы после миграций:
+
+```bash
+php artisan bazon:sqlite-to-mysql /полный/путь/к/laravel --force
+```
+
+Команда переносит категории, автомобили-доноры и товары. Пользователи, заказы и
+остальные локальные данные этой командой не копируются.
 
 Для SSR соберите оба пакета и запустите отдельный SSR-процесс:
 
@@ -99,8 +109,10 @@ npx playwright install chromium  # один раз на новой машине
 npm run test:e2e           # покупка, ассоциативный поиск, мобильный UI и SEO
 ```
 
-Playwright сам запускает сервер на порту `8001`, заново создаёт `database/e2e.sqlite`,
-выполняет миграции и удаляет файл после прогона. Основная база из `.env` не используется.
+Pest по умолчанию использует SQLite в памяти (`phpunit.xml`), поэтому локальная
+MySQL-база во время тестов не изменяется. Playwright сам запускает сервер на порту
+`8001`, заново создаёт `database/e2e.sqlite`, выполняет миграции и удаляет файл после
+прогона. Основная база из `.env` не используется.
 Если `php` отсутствует в `PATH`, передайте полный путь к исполняемому файлу PHP
 (не к `.bat`-обёртке). Пример для Git Bash:
 

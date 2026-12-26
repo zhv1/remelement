@@ -4,8 +4,8 @@ import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 
 const ADDRESS = 'г. Новосибирск, ул. Софийская, 12/2';
-const PHONE = '+7 923 129-70-60';
-const PHONE_HREF = 'tel:+79231297060';
+const PHONE = '+7 951 386-03-92';
+const PHONE_HREF = 'tel:+79513860392';
 
 // Виджет 2ГИС (makemap) — точка склада: Софийская, 12/2
 const gis2Embed =
@@ -48,7 +48,7 @@ export default function Contacts() {
           '@context': 'https://schema.org',
           '@type': 'AutoPartsStore',
           name: 'Ремэлемент',
-          telephone: '+7 923 129-70-60',
+          telephone: '+7 951 386-03-92',
           address: {
             '@type': 'PostalAddress',
             addressLocality: 'Новосибирск',
